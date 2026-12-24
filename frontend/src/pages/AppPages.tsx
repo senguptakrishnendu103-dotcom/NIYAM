@@ -109,6 +109,9 @@ function PageHeader({ title, subtitle, action }: { title: string; subtitle: stri
   return <div className="page-header"><div><h1>{title}</h1><p>{subtitle}</p></div><div className="page-actions"><ThemeControl compact />{action}<button className="icon-button notification" aria-label="Notifications"><Bell size={18} /><span /></button></div></div>
 }
 
+const dashboardMetricLinkClasses = 'metric-card text-inherit no-underline transition duration-200 hover:-translate-y-0.5 hover:border-teal-600 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700'
+const emptyActionLinkClasses = 'ms-1 inline-flex items-center gap-1 font-bold text-teal-700 no-underline hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700'
+
 export function DashboardPage() {
   const { facility } = useAuth()
   const [documents,setDocuments] = useState<UploadedDocument[]>([])
@@ -126,20 +129,20 @@ export function DashboardPage() {
     <PageHeader title={`Good morning, ${facility?.name ?? 'there'}`} subtitle="Your organisation's compliance workspace overview." />
     {error && <p className="auth-feedback error" role="alert">{error}</p>}
     <div className="overview-grid">
-      <Link className="metric-card metric-card-link" to="/app/documents"><div className="metric-icon teal"><FolderOpen /></div><div><span>Total documents</span><strong>{documents.length}</strong><small>Open your facility files</small></div></Link>
-      <Link className="metric-card metric-card-link" to="/app/documents?review=needs-review"><div className="metric-icon amber"><Clock3 /></div><div><span>Awaiting review</span><strong>{pending}</strong><small>Open the review queue</small></div></Link>
-      <Link className="metric-card metric-card-link" to="/app/assessments"><div className="metric-icon blue"><FileCheck2 /></div><div><span>Active assessments</span><strong>{assessments.length}</strong><small>Continue a human-led review</small></div></Link>
-      <Link className="metric-card metric-card-link" to="/app/organisation"><div className="metric-icon coral"><CircleAlert /></div><div><span>Organisation type</span><strong className="metric-type">{facility?.facility_type}</strong><small>{facility?.city}, {facility?.state}</small></div></Link>
+      <Link className={dashboardMetricLinkClasses} to="/app/documents"><div className="metric-icon teal"><FolderOpen /></div><div><span>Total documents</span><strong>{documents.length}</strong><small>Open your facility files</small></div></Link>
+      <Link className={dashboardMetricLinkClasses} to="/app/documents?review=needs-review"><div className="metric-icon amber"><Clock3 /></div><div><span>Awaiting review</span><strong>{pending}</strong><small>Open the review queue</small></div></Link>
+      <Link className={dashboardMetricLinkClasses} to="/app/assessments"><div className="metric-icon blue"><FileCheck2 /></div><div><span>Active assessments</span><strong>{assessments.length}</strong><small>Continue a human-led review</small></div></Link>
+      <Link className={dashboardMetricLinkClasses} to="/app/organisation"><div className="metric-icon coral"><CircleAlert /></div><div><span>Organisation type</span><strong className="metric-type">{facility?.facility_type}</strong><small>{facility?.city}, {facility?.state}</small></div></Link>
     </div>
     <div className="dashboard-grid">
       <section className="panel assessment-panel"><div className="panel-head"><div><h2>Compliance assessment overview</h2><p>Demonstration progress across selected areas</p></div><Link to="/app/assessments">View all <ArrowRight size={14} /></Link></div>
         <div className="assessment-list">
-          {assessments.length ? assessments.slice(0,4).map(row=><AssessmentRow key={row.id} title={row.assessment_name} count={row.assessment_status} progress={row.overall_progress} status={row.assessment_status}/>) : <p className="empty-state">No assessments yet. <Link to="/app/assessments">Create your first assessment <ArrowRight size={13}/></Link></p>}
+          {assessments.length ? assessments.slice(0,4).map(row=><AssessmentRow key={row.id} title={row.assessment_name} count={row.assessment_status} progress={row.overall_progress} status={row.assessment_status}/>) : <p className="empty-state">No assessments yet. <Link className={emptyActionLinkClasses} to="/app/assessments">Create your first assessment <ArrowRight size={13}/></Link></p>}
         </div>
       </section>
       <section className="panel activity-panel"><div className="panel-head"><div><h2>Recent activity</h2><p>Latest workspace updates</p></div></div>
         <div className="activity-list">
-          {documents.length ? documents.slice(0,4).map(doc=><Activity key={doc.id} icon={<UploadCloud />} title={`${doc.file_name} uploaded`} meta={`${doc.review_status} · ${new Date(doc.uploaded_at).toLocaleDateString()}`}/>) : <p className="empty-state">No documents yet. <Link to="/app/documents">Upload your first PDF <ArrowRight size={13}/></Link></p>}
+          {documents.length ? documents.slice(0,4).map(doc=><Activity key={doc.id} icon={<UploadCloud />} title={`${doc.file_name} uploaded`} meta={`${doc.review_status} · ${new Date(doc.uploaded_at).toLocaleDateString()}`}/>) : <p className="empty-state">No documents yet. <Link className={emptyActionLinkClasses} to="/app/documents">Upload your first PDF <ArrowRight size={13}/></Link></p>}
         </div>
       </section>
     </div>
