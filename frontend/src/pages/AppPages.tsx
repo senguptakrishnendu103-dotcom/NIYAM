@@ -10,6 +10,7 @@ import { Brand } from '../components/Brand'
 import { facilityService } from '../services/facilityService'
 import { documentService, MAX_DOCUMENT_SIZE } from '../services/documentService'
 import { assessmentService } from '../services/assessmentService'
+import { authService } from '../services/authService'
 import type { FacilityType, UploadedDocument } from '../types/database.types'
 
 export function OnboardingPage() {
@@ -60,10 +61,25 @@ export function OnboardingPage() {
       setBusy(false)
     }
   }
+  const switchAccount = async () => {
+    setError('')
+    try {
+      await authService.signOut()
+      navigate('/login', { replace: true })
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Unable to sign out. Please retry.')
+    }
+  }
   const areas = ['Clinical governance','Facility safety','Document control','Staff qualifications','Patient rights','Data privacy','Biomedical waste','Diagnostic quality']
   return (
     <div className="onboarding-page">
-      <div className="onboarding-head"><Brand /><span>Set up your organisation</span></div>
+      <div className="onboarding-head">
+        <Brand />
+        <div className="onboarding-account">
+          <span>{session?.user.email ?? 'Set up your organisation'}</span>
+          {session?.user.email && <button type="button" className="button secondary small" onClick={switchAccount}>Switch account</button>}
+        </div>
+      </div>
       <div className="onboarding-progress"><span className={step >= 1 ? 'done' : ''}>1</span><i /><span className={step >= 2 ? 'done' : ''}>2</span><i /><span className={step >= 3 ? 'done' : ''}>3</span></div>
       <form className="onboarding-form" onSubmit={submit}>
         {step === 1 && <><div className="step-heading"><span>Step 1 of 3</span><h1>Organisation details</h1><p>Tell us about the healthcare facility you manage.</p></div><div className="form-grid">

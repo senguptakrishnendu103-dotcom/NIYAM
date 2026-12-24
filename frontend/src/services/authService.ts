@@ -20,6 +20,28 @@ export const authService = {
     return data
   },
 
+  async signInWithGoogle() {
+    const { error } = await requireSupabase().auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo: `${window.location.origin}/login`,
+      },
+    })
+    if (error) throw error
+  },
+
+  async sendMagicLink(email: string, options: { fullName?: string; shouldCreateUser: boolean }) {
+    const { error } = await requireSupabase().auth.signInWithOtp({
+      email,
+      options: {
+        emailRedirectTo: `${window.location.origin}/login`,
+        shouldCreateUser: options.shouldCreateUser,
+        ...(options.fullName ? { data: { full_name: options.fullName } } : {}),
+      },
+    })
+    if (error) throw error
+  },
+
   async requestPasswordReset(email: string) {
     const { error } = await requireSupabase().auth.resetPasswordForEmail(email, {
       redirectTo: `${window.location.origin}/reset-password`,

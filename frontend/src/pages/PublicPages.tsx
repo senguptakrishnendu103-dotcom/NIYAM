@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
   ArrowRight, BadgeCheck, Building2, CheckCircle2, ClipboardCheck,
@@ -20,7 +20,7 @@ export function LandingPage() {
         </nav>
         <div className="header-actions">
           <Link className="text-link" to="/login">Sign in</Link>
-          <Link className="button primary" to="/onboarding">Get started <ArrowRight size={16} /></Link>
+          <Link className="button primary" to="/signup">Get started <ArrowRight size={16} /></Link>
         </div>
       </header>
       <main>
@@ -30,7 +30,7 @@ export function LandingPage() {
             <h1>Making Healthcare Compliance <span>Simpler, Smarter and More Transparent.</span></h1>
             <p>NIYAM brings regulatory intelligence, document analysis and compliance workflows together to help healthcare organisations understand and manage their responsibilities.</p>
             <div className="hero-actions">
-              <Link className="button primary large" to="/onboarding">Get started <ArrowRight size={17} /></Link>
+              <Link className="button primary large" to="/signup">Get started <ArrowRight size={17} /></Link>
               <a className="button secondary large" href="#platform">Explore platform</a>
             </div>
             <div className="hero-proof"><ShieldCheck size={18} /><span>Decision support, not a substitute for professional regulatory review</span></div>
@@ -93,6 +93,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' | 'forgot' | 'rese
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
+  const emailInput = useRef<HTMLInputElement>(null)
   const titles = {
     login: ['Welcome back', 'Sign in to your NIYAM workspace'],
     signup: ['Create your workspace', 'Start organising healthcare compliance'],
@@ -143,6 +144,49 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' | 'forgot' | 'rese
       setBusy(false)
     }
   }
+  const onGoogleSignIn = async () => {
+    setError('')
+    setMessage('')
+    if (!supabaseConfigured) {
+      setError('Supabase is not configured. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to frontend/.env and restart the frontend.')
+      return
+    }
+    setBusy(true)
+    try {
+      await authService.signInWithGoogle()
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Google sign-in could not be started. Please try again.')
+    } finally {
+      setBusy(false)
+    }
+  }
+  const onMagicLink = async () => {
+    setError('')
+    setMessage('')
+    if (!supabaseConfigured) {
+      setError('Supabase is not configured. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to frontend/.env and restart the frontend.')
+      return
+    }
+    if (mode === 'signup' && fullName.trim().length < 2) {
+      setError('Enter your full name to create an account.')
+      return
+    }
+    if (!emailInput.current?.reportValidity()) return
+    setBusy(true)
+    try {
+      await authService.sendMagicLink(email.trim(), {
+        shouldCreateUser: mode === 'signup',
+        ...(mode === 'signup' ? { fullName: fullName.trim() } : {}),
+      })
+      setMessage(mode === 'signup'
+        ? 'Check your inbox for a secure sign-in link to finish creating your account.'
+        : 'If an account exists for this email, a secure sign-in link has been sent.')
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'The sign-in link could not be sent. Please try again.')
+    } finally {
+      setBusy(false)
+    }
+  }
   return (
     <div className="auth-page">
       <div className="auth-visual"><Brand /><div><span className="eyebrow light">NIYAM workspace</span><h2>Compliance.<br />With clarity.</h2><p>A structured environment for healthcare compliance evidence and review.</p></div></div>
@@ -150,8 +194,21 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' | 'forgot' | 'rese
         <Link className="mobile-brand" to="/">← NIYAM</Link>
         <form className="auth-form" onSubmit={onSubmit}>
             <h1>{titles[mode][0]}</h1><p className="form-subtitle">{titles[mode][1]}</p>
+            {(mode === 'login' || mode === 'signup') && <>
+              <button className="button secondary auth-oauth-button" type="button" onClick={onGoogleSignIn} disabled={busy || !supabaseConfigured}>
+                <span className="google-mark" aria-hidden="true">G</span>
+                {busy ? 'Please wait…' : 'Continue with Google'}
+              </button>
+              <div className="auth-divider"><span>or continue with email</span></div>
+            </>}
             {mode === 'signup' && <label>Full name<input required value={fullName} onChange={e => setFullName(e.target.value)} autoComplete="name" placeholder="Enter your full name" /></label>}
-            {mode !== 'reset' && <label>Email address<input required type="email" value={email} onChange={e => setEmail(e.target.value)} autoComplete="email" placeholder="name@organisation.com" /></label>}
+            {mode !== 'reset' && <label>Email address<input ref={emailInput} required type="email" value={email} onChange={e => setEmail(e.target.value)} autoComplete="email" placeholder="name@organisation.com" /></label>}
+            {(mode === 'login' || mode === 'signup') && <>
+              <button className="button secondary auth-magic-link-button" type="button" onClick={onMagicLink} disabled={busy || !supabaseConfigured}>
+                {busy ? 'Sending link…' : 'Email me a sign-in link'}
+              </button>
+              <div className="auth-divider"><span>or use a password</span></div>
+            </>}
             {mode !== 'forgot' && <label><span className="password-label"><span>Password</span>{mode === 'login' && <Link to="/forgot-password">Forgot password?</Link>}</span><span className="password-input"><input required minLength={mode === 'signup' || mode === 'reset' ? 8 : undefined} type={visible ? 'text' : 'password'} value={password} onChange={e => setPassword(e.target.value)} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} placeholder={mode === 'login' ? 'Enter password' : 'At least 8 characters'} /><button type="button" className="icon-button password-toggle" onClick={() => setVisible(!visible)} aria-label={visible ? 'Hide password' : 'Show password'}>{visible ? <EyeOff size={17}/> : <Eye size={17}/>}</button></span>{mode === 'signup' && strength && <small className="password-strength">Password length: {strength}</small>}</label>}
             {(mode === 'signup' || mode === 'reset') && <label>Confirm password<input required minLength={8} type="password" value={confirmation} onChange={e => setConfirmation(e.target.value)} autoComplete="new-password" placeholder="Re-enter password" /></label>}
             {error && <p className="auth-feedback error" role="alert">{error}</p>}

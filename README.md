@@ -6,7 +6,7 @@ NIYAM is a healthcare compliance intelligence workspace for the Indian healthcar
 
 ## Connected functionality
 
-- Supabase email/password sign-up, email verification, login, password reset, persisted sessions, and logout
+- Supabase Google OAuth, passwordless email sign-in links, and email/password sign-up, verification, login, password reset, persisted sessions, and logout
 - Protected workspace and onboarding routes
 - Facility onboarding, profile updates, and owner membership creation
 - Private PDF uploads, metadata listing, category filtering, short-lived signed previews, and deletion
@@ -32,8 +32,9 @@ AI responses, regulatory citations, OCR, document extraction, notification deliv
 6. In **Authentication → URL Configuration**, set the Site URL to `http://localhost:5173` and add these Redirect URLs:
    - `http://localhost:5173/login`
    - `http://localhost:5173/reset-password`
-7. Keep email verification enabled if desired and configure an SMTP provider for production email delivery. The signup flow tells users to verify before signing in when Supabase requires confirmation.
-8. Restart Vite after changing environment values. The UI explicitly reports that Supabase is unconfigured when the frontend URL/key are missing or invalid.
+7. To enable Google sign-in, open **Authentication → Providers → Google** and enable the provider. Create a Google OAuth client ID for a Web application in Google Cloud Console, add the callback URL shown by Supabase as an authorized redirect URI, then enter the client ID and secret in the Supabase provider settings. Keep the client secret in Supabase; never put it in frontend environment files.
+8. Login and signup also support passwordless email links, which redirect to `http://localhost:5173/login`. Keep email verification enabled if desired and configure an SMTP provider for reliable production email delivery.
+9. Restart Vite after changing environment values. The UI explicitly reports that Supabase is unconfigured when the frontend URL/key are missing or invalid.
 
 To run a two-tenant RLS smoke test, create and verify two separate users, create a facility and upload a test PDF with each account, then replace the uppercase placeholders in `database/tests/tenant_rls_smoke_test.sql` with both user IDs, facility IDs, and storage paths. Run it in the Supabase SQL Editor. It asserts owner assignment, own-facility/document access, cross-facility denial, private-object isolation, and denied cross-tenant updates. Also verify in the browser that a signed preview for the other user's path is denied. Repeat with an owner/admin and a member if testing team membership policies. RLS protects the direct Supabase API independently of the UI.
 
