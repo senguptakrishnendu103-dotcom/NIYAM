@@ -52,7 +52,7 @@ export function LandingPage() {
           <div className="hero-copy">
             <div className="eyebrow"><Building2 size={14} /> Healthcare compliance workspace for India</div>
             <h1>Bring compliance evidence <span>into clear view.</span></h1>
-            <p>NIYAM gives Indian healthcare organisations one place for facility PDFs, assessment records, and saved review progress.</p>
+            <p>NIYAM brings facility profiles, PDF evidence, and review progress into one workspace, with source-linked rule matches when reviewed catalog entries are available.</p>
             <div className="hero-actions">
               <Link className="button primary large" to="/signup">Create your workspace <ArrowRight size={17} /></Link>
               <a className="button secondary large" href="#how">See how it works</a>
@@ -74,11 +74,11 @@ export function LandingPage() {
           </div>
         </section>
         <section className="feature-section" id="platform">
-          <div className="section-heading"><div><span className="eyebrow">A practical workspace</span><h2>Keep the evidence and the review in view.</h2></div><p>Facility files and assessment records stay organised together, with saved progress easy to follow.</p></div>
+          <div className="section-heading"><div><span className="eyebrow">A practical workspace</span><h2>Keep facility details, evidence, and review in view.</h2></div><p>Structured facility profiles and documents support preliminary rule matches when reviewed catalog entries are available.</p></div>
           <div className="feature-grid">
             <Feature icon={<FileSearch />} title="Find facility documents" text="Upload, categorise, preview, and manage PDF evidence in one place." />
             <Feature icon={<ClipboardCheck />} title="Track assessment records" text="Create facility-specific records and keep their saved status and progress visible." />
-            <Feature icon={<CheckCircle2 />} title="See what needs attention" text="Keep evidence added, items for review, and outstanding records easy to scan." />
+            <Feature icon={<CheckCircle2 />} title="Review potential requirements" text="See source-linked rule matches and missing facility details without treating them as legal conclusions." />
             <Feature icon={<ShieldCheck />} title="Keep access controlled" text="When connected to Supabase, facility-scoped policies protect records and PDF storage." />
           </div>
         </section>
@@ -87,11 +87,11 @@ export function LandingPage() {
           <div className="steps">
             <Step number="01" title="Set up your facility" text="Add organisation and facility details to establish a workspace for your records." />
             <Step number="02" title="Add source documents" text="Upload and categorise PDFs so evidence stays easy to locate." />
-            <Step number="03" title="Record review progress" text="Create assessment records and keep saved status and progress visible to reviewers." />
+            <Step number="03" title="Review potential matches" text="Inspect source-linked rule results, fill in missing facility details, and keep qualified human review in control." />
           </div>
         </section>
         <section className="trust-section" id="trust">
-          <div><BadgeCheck size={30} /><h2>A workspace for organisation—not legal conclusions.</h2><p>NIYAM helps structure facility documents and assessment records. It does not determine compliance or provide verified regulatory citations; qualified professionals remain responsible for review.</p></div>
+          <div><BadgeCheck size={30} /><h2>A workspace for organisation—not legal conclusions.</h2><p>NIYAM can show preliminary matches from approved, source-linked rule data when available. It does not determine legal compliance; qualified professionals remain responsible for reviewing every result.</p></div>
           <div className="trust-points"><span><CheckCircle2 /> Human review stays in control</span><span><CheckCircle2 /> Source documents stay central</span><span><CheckCircle2 /> Facility-scoped access policies</span></div>
         </section>
         <section className="final-cta">

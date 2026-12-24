@@ -14,12 +14,16 @@ export const facilityService = {
     return data as Facility | null
   },
 
-  async createOrUpdate(input: FacilityInput, userId: string): Promise<Facility> {
+  async createOrUpdate(input: FacilityInput): Promise<Facility> {
     const client = requireSupabase()
+    const { data: { user }, error: authError } = await client.auth.getUser()
+    if (authError) throw authError
+    if (!user) throw new Error('Your Supabase session is not authenticated. Sign out and sign back in, then retry.')
+
     const existing = await this.getCurrentFacility()
     const result = existing
       ? await client.from('facilities').update(input).eq('id', existing.id).select().single()
-      : await client.from('facilities').upsert({ ...input, owner_id: userId }, { onConflict: 'owner_id' }).select().single()
+      : await client.from('facilities').upsert({ ...input, owner_id: user.id }, { onConflict: 'owner_id' }).select().single()
     if (result.error) throw result.error
     return result.data as Facility
   },

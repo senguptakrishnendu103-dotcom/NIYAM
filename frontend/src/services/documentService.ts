@@ -1,18 +1,18 @@
 import { requireSupabase } from '../lib/supabase'
+import { api } from './api'
 import type { UploadedDocument } from '../types/database.types'
+import type { ExtractedPdfText } from '../types/document.types'
 
 export const MAX_DOCUMENT_SIZE = Number(import.meta.env.VITE_MAX_UPLOAD_BYTES) || 20 * 1024 * 1024
 const BUCKET = 'niyam-documents'
 
 export const documentService = {
   async list(facilityId: string): Promise<UploadedDocument[]> {
-    const { data, error } = await requireSupabase()
-      .from('uploaded_documents')
-      .select('*')
-      .eq('facility_id', facilityId)
-      .order('uploaded_at', { ascending: false })
-    if (error) throw error
-    return data as UploadedDocument[]
+    return api.listDocuments(facilityId)
+  },
+
+  async extractText(documentId: string): Promise<ExtractedPdfText> {
+    return api.extractDocumentText(documentId)
   },
 
   async upload(file: File, facilityId: string, userId: string, category: string) {
@@ -31,25 +31,22 @@ export const documentService = {
     })
     if (uploadError) throw uploadError
 
-    const { data, error } = await client.from('uploaded_documents').insert({
-      facility_id: facilityId,
-      uploaded_by: userId,
-      file_name: file.name,
-      storage_path: storagePath,
-      file_type: 'application/pdf',
-      file_size: file.size,
-      document_category: category,
-      processing_status: 'uploaded',
-      review_status: 'Not reviewed',
-    }).select().single()
-    if (error) {
+    try {
+      return await api.createDocument({
+        facility_id: facilityId,
+        file_name: file.name,
+        storage_path: storagePath,
+        file_size: file.size,
+        document_category: category,
+      })
+    } catch (metadataError) {
       const { error: cleanupError } = await client.storage.from(BUCKET).remove([storagePath])
       if (cleanupError) {
-        throw new Error(`Document metadata save failed and uploaded file cleanup failed: ${cleanupError.message}`)
+        const reason = metadataError instanceof Error ? metadataError.message : 'Unknown metadata error'
+        throw new Error(`Document metadata save failed (${reason}) and uploaded file cleanup failed: ${cleanupError.message}`)
       }
-      throw error
+      throw metadataError
     }
-    return data as UploadedDocument
   },
 
   async signedPreview(path: string) {

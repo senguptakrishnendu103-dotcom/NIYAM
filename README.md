@@ -10,14 +10,19 @@ NIYAM is a healthcare compliance intelligence workspace for the Indian healthcar
 - Protected workspace and onboarding routes
 - Facility onboarding, profile updates, and owner membership creation
 - Private PDF uploads, metadata listing, category filtering, short-lived signed previews, and deletion
+- Authenticated PDF text-layer extraction with a 100-page/250,000-character cap; extracted text is returned for inspection only, not saved or sent to an AI service
 - Database-backed assessment records and dashboard counts
 - Facility-membership RLS policies for organisation-scoped records and private storage
-- FastAPI health endpoint and Supabase JWT-protected `/api/me` endpoint
+- FastAPI health and Supabase JWT-protected endpoints for `/api/me`, facility document metadata, and assessment listing/creation; resource requests forward the user's token so Supabase RLS remains in force
+- A reviewer-controlled regulatory source catalog with source status, provenance, human review status, and audit history; no unverified requirements are seeded
+- A deterministic facility-requirement evaluator at `GET /api/facilities/{facility_id}/requirements`; it considers only approved current sources and rule versions and marks every result for human review
+- Facility applicability profiles with district, ownership, bed capacity, service/equipment facts, and optional staffing counts; unknown answers remain unknown rather than being treated as No
+- A print-ready facility snapshot assembled from live workspace records and rule results, with an explicit non-certificate disclaimer
 - Persistent light/dark theme preference with an animated appearance toggle
 - Tailwind CSS v4 utilities and a shadcn/ui Button styled with NIYAM's existing light/dark theme
 - Original healthcare-compliance illustration on the landing page, served locally as SVG
 
-AI responses, regulatory citations, OCR, document extraction, notification delivery, and PDF report generation remain demo or future-phase features. NIYAM does not make legal compliance decisions. Do not upload patient-identifiable information.
+AI document analysis, OCR, source-grounded assistant responses, notification delivery, and automated PDF report generation remain demo or future-phase features. The Reports page can print its live snapshot using the browser's Save as PDF option. Current PDF extraction only reads selectable text; scanned pages need OCR and no text is persisted. NIYAM does not make legal compliance decisions. Do not upload patient-identifiable information.
 
 ## 1. Create and configure Supabase
 
@@ -31,13 +36,22 @@ AI responses, regulatory citations, OCR, document extraction, notification deliv
    ```
 
 4. Put the project URL and publishable/anon key in both files. `frontend/.env` uses `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`; `backend/.env` uses `SUPABASE_URL` and `SUPABASE_ANON_KEY`. Keep the backend URL identical to the frontend project URL. `.env` files are ignored by Git.
-5. In the Supabase **SQL Editor**, run `database/migrations/001_initial_schema.sql` once against a fresh project. It creates the application tables, profile/owner triggers, RLS policies, and the private `niyam-documents` bucket (20 MB PDF limit). The pgvector column is added without fixing its dimensions if the extension is available; no vector index/model is assumed.
-6. In **Authentication → URL Configuration**, set the Site URL to `http://localhost:5173` and add these Redirect URLs:
+5. In the Supabase **SQL Editor**, run `database/migrations/001_initial_schema.sql` once against a fresh project, followed by `database/migrations/002_regulatory_catalog.sql` and `database/migrations/003_facility_applicability_profile.sql`. Migration 001 creates the application tables, profile/owner triggers, RLS policies, and private `niyam-documents` bucket (20 MB PDF limit). Migration 002 preserves existing regulatory-document rows while establishing the source catalog, reviewer access, audit history, and requirement/form schema. It registers official portal pages checked on 2026-12-24, but deliberately creates no compliance requirements; each registered source is marked `NEEDS RESEARCH` until an authorised reviewer approves its legal relevance. Migration 003 adds optional district, ownership, bed-capacity, services, equipment, and staffing profile data without inventing answers for existing facilities.
+6. Add at least one regulatory reviewer from the Supabase **SQL Editor** as the project owner. Replace the placeholder with the reviewer's existing Supabase account email; never expose reviewer assignment or service-role credentials in the frontend:
+
+   ```sql
+   insert into public.regulatory_reviewers (user_id, role)
+   select id, 'admin' from auth.users where lower(email) = lower('REVIEWER_EMAIL')
+   on conflict (user_id) do update set role = excluded.role, is_active = true;
+   ```
+
+   Reviewers can manage sources through `/api/regulatory/sources`, create draft requirements through `POST /api/regulatory/requirements`, and create draft versions through `POST /api/regulatory/requirements/{requirement_id}/versions`. New records start unapproved. Approving a requirement or rule version requires its official source to already be current, verified, human-approved, and timestamped; rule versions are syntax-checked before approval. Reviewer routes and database RLS both enforce access, and source approval alone never creates a requirement.
+7. In **Authentication → URL Configuration**, set the Site URL to `http://localhost:5173` and add these Redirect URLs:
    - `http://localhost:5173/login`
    - `http://localhost:5173/reset-password`
-7. To enable Google sign-in, open **Authentication → Providers → Google** and enable the provider. Create a Google OAuth client ID for a Web application in Google Cloud Console, add the callback URL shown by Supabase as an authorized redirect URI, then enter the client ID and secret in the Supabase provider settings. Keep the client secret in Supabase; never put it in frontend environment files.
-8. Login and signup also support passwordless email links, which redirect to `http://localhost:5173/login`. Keep email verification enabled if desired and configure an SMTP provider for reliable production email delivery.
-9. Restart Vite after changing environment values. The UI explicitly reports that Supabase is unconfigured when the frontend URL/key are missing or invalid.
+8. To enable Google sign-in, open **Authentication → Providers → Google** and enable the provider. Create a Google OAuth client ID for a Web application in Google Cloud Console, add the callback URL shown by Supabase as an authorized redirect URI, then enter the client ID and secret in the Supabase provider settings. Keep the client secret in Supabase; never put it in frontend environment files.
+9. Login and signup also support passwordless email links, which redirect to `http://localhost:5173/login`. Keep email verification enabled if desired and configure an SMTP provider for reliable production email delivery.
+10. Restart Vite after changing environment values. The UI explicitly reports that Supabase is unconfigured when the frontend URL/key are missing or invalid.
 
 To run a two-tenant RLS smoke test, create and verify two separate users, create a facility and upload a test PDF with each account, then replace the uppercase placeholders in `database/tests/tenant_rls_smoke_test.sql` with both user IDs, facility IDs, and storage paths. Run it in the Supabase SQL Editor. It asserts owner assignment, own-facility/document access, cross-facility denial, private-object isolation, and denied cross-tenant updates. Also verify in the browser that a signed preview for the other user's path is denied. Repeat with an owner/admin and a member if testing team membership policies. RLS protects the direct Supabase API independently of the UI.
 
@@ -61,7 +75,7 @@ pip install -r requirements.txt
 uvicorn app.main:app --reload
 ```
 
-Open **http://localhost:8000/docs**. `GET /api/health` reports whether Supabase settings are present (not whether a live database query succeeded). `GET /api/me` requires a valid Supabase access token and validates its signature against the project's JWKS.
+Open **http://localhost:8000/docs**. `GET /api/health` reports whether Supabase settings are present (not whether a live database query succeeded). `GET /api/me` requires a valid Supabase access token and validates its signature against the project's JWKS. Facility requirement evaluation and PDF text extraction require authentication and facility access; neither implies legal approval, persists extracted text, nor seeds any requirements.
 
 ## 4. Tests and current verification limits
 

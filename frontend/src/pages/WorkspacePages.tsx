@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { ArrowRight, Download, FileText, Send } from 'lucide-react'
-import { DemoBadge } from '../components/DemoBadge'
+import { Brand } from '../components/Brand'
 import { LoadingIndicator } from '../components/LoadingIndicator'
 import { ThemeControl } from '../components/ThemeControl'
 import { ThemeSwitch } from '../components/ThemeSwitch'
@@ -8,9 +8,12 @@ import { Button } from '../components/ui/button'
 import { useAuth } from '../hooks/useAuth'
 import { useTheme } from '../hooks/useTheme'
 import { assessmentService } from '../services/assessmentService'
+import { complianceService } from '../services/complianceService'
+import { documentService } from '../services/documentService'
 import { profileService } from '../services/profileService'
 import { supabaseConfigured } from '../lib/supabase'
 import type { FacilityAssessment } from '../services/assessmentService'
+import type { UploadedDocument } from '../types/database.types'
 
 function PageHeader({ title, subtitle, action }: { title: string; subtitle: string; action?: React.ReactNode }) {
   return <div className="page-header"><div><h1>{title}</h1><p>{subtitle}</p></div><div className="page-actions"><ThemeControl compact />{action}</div></div>
@@ -19,28 +22,63 @@ function PageHeader({ title, subtitle, action }: { title: string; subtitle: stri
 export function AssessmentsPage() {
   const { facility, session } = useAuth()
   const [rows,setRows]=useState<FacilityAssessment[]>([])
+  const [requirements,setRequirements]=useState<Awaited<ReturnType<typeof complianceService.listFacilityRequirements>>>([])
   const [name,setName]=useState('')
   const [loading,setLoading]=useState(true)
+  const [requirementsLoading,setRequirementsLoading]=useState(true)
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState('')
+  const [requirementsError,setRequirementsError]=useState('')
   const fetchRows=useCallback(()=>facility?assessmentService.list(facility.id):Promise.resolve([]),[facility])
+  const fetchRequirements=useCallback(()=>facility?complianceService.listFacilityRequirements(facility.id):Promise.resolve([]),[facility])
   useEffect(()=>{
     let active=true
     void fetchRows().then(data=>{if(active)setRows(data)}).catch(caught=>{if(active)setError(caught instanceof Error?caught.message:'Unable to load assessments.')}).finally(()=>{if(active)setLoading(false)})
     return()=>{active=false}
   },[fetchRows])
+  useEffect(()=>{
+    let active=true
+    void fetchRequirements().then(data=>{if(active)setRequirements(data)}).catch(caught=>{if(active)setRequirementsError(caught instanceof Error?caught.message:'Unable to evaluate facility requirements.')}).finally(()=>{if(active)setRequirementsLoading(false)})
+    return()=>{active=false}
+  },[fetchRequirements])
   const load=async()=>setRows(await fetchRows())
   const create=async()=>{
     if(!facility||!session?.user.id||!name.trim())return
     setBusy(true);setError('')
-    try{await assessmentService.create(facility.id,session.user.id,name.trim());setName('');await load()}
+    try{await assessmentService.create(facility.id,name.trim());setName('');await load()}
     catch(caught){setError(caught instanceof Error?caught.message:'Unable to create assessment.')}
     finally{setBusy(false)}
   }
   return <div className="page">
     <PageHeader title="Compliance Assessments" subtitle="Structured review workspaces for your organisation." />
-    <div className="demo-banner"><span className="status-pill neutral">{supabaseConfigured?'SUPABASE DATA':'SETUP REQUIRED'}</span><p>Assessment records are stored in your facility. Automated legal assessments and findings are not enabled.</p></div>
+    <div className="demo-banner"><span className="status-pill neutral">{supabaseConfigured?'SUPABASE DATA':'SETUP REQUIRED'}</span><p>Rule matches are preliminary, source-linked recommendations. A qualified human must review every result; NIYAM does not make legal compliance decisions.</p></div>
     {error&&<p className="auth-feedback error" role="alert">{error}</p>}
+    {requirementsError&&<p className="auth-feedback error" role="alert">Unable to load the applicability checklist: {requirementsError}</p>}
+    <section className="panel findings-panel">
+      <div className="panel-head"><div><h2>Rule applicability checklist</h2><p>Only reviewed, current requirements and rule versions can produce a potential match.</p></div></div>
+      {requirementsLoading?<LoadingIndicator label="Evaluating reviewed rules…" inline/>:requirements.length?requirements.map(item=>{
+        const statusLabel={
+          APPLICABLE:'Potential match',
+          NOT_APPLICABLE:'No match in this rule',
+          NEEDS_INFORMATION:'Needs facility details',
+          NEEDS_RESEARCH:'Needs source review',
+        }[item.status]
+        const statusClass=item.status==='APPLICABLE'?'success':item.status==='NEEDS_INFORMATION'?'warning':'neutral'
+        return <article className="finding" key={item.requirement_id??item.title}>
+          <div className="finding-main"><span className="finding-index"><FileText size={15}/></span><div><h3>{item.title??'Unnamed requirement'}</h3>
+            <p>{item.reason}</p>
+            <small>{[item.jurisdiction,item.issuing_authority,item.provision_reference].filter(Boolean).join(' · ')}</small>
+            {item.source.url&&<p><a href={item.source.url} target="_blank" rel="noreferrer">Official source: {item.source.title??item.source.url}</a>{item.source.last_verified_at&&` · Verified ${new Date(item.source.last_verified_at).toLocaleDateString()}`}</p>}
+            <div className="page-actions">
+              {item.official_application_url&&<a className="text-link" href={item.official_application_url} target="_blank" rel="noreferrer">Official application</a>}
+              {item.official_proforma_url&&<a className="text-link" href={item.official_proforma_url} target="_blank" rel="noreferrer">Official form</a>}
+              {item.verification_url&&<a className="text-link" href={item.verification_url} target="_blank" rel="noreferrer">Verify</a>}
+            </div>
+          </div></div>
+          <span className={`status-pill ${statusClass}`}>{statusLabel}{item.human_review_required?' · Human review':''}</span>
+        </article>
+      }):<p className="empty-state">No reviewed requirements are available for this facility yet. This is not evidence that the facility has no regulatory obligations.</p>}
+    </section>
     <section className="panel findings-panel">
       <div className="panel-head"><div><h2>Your assessments</h2><p>Progress is updated only from saved assessment records.</p></div></div>
       <div className="new-assessment-row"><input aria-label="Assessment name" value={name} onChange={e=>setName(e.target.value)} placeholder="Name a new assessment"/><Button onClick={()=>void create()} disabled={busy||!name.trim()}>{busy?'Creating…':'Create assessment'}</Button></div>
@@ -74,14 +112,59 @@ export function AssistantPage() {
 }
 
 export function ReportsPage() {
-  const reports=[
-    ['Hospital readiness review','Akshaya Multispeciality Centre','18 Dec 2026','Ready','PDF'],
-    ['Facility safety evidence','Akshaya Multispeciality Centre','12 Dec 2026','Draft','PDF'],
-    ['Clinical governance review','Akshaya Multispeciality Centre','28 Nov 2026','Ready','PDF'],
-  ]
-  return <div className="page"><PageHeader title="Reports" subtitle="Prepare and download structured assessment reports." action={<button className="button primary">Generate report</button>} />
-    <div className="demo-banner"><span><DemoBadge /></span><p>Report previews use demonstration records. PDF export integration is under development.</p></div>
-    <section className="panel report-panel"><div className="report-grid report-head"><span>Report</span><span>Organisation</span><span>Assessment date</span><span>Status</span><span /></div>{reports.map(r=><div className="report-grid" key={r[0]}><span className="report-name"><div><FileText/></div><strong>{r[0]}</strong></span><span>{r[1]}</span><span>{r[2]}</span><span><b className={`status-pill ${r[3]==='Ready'?'success':'neutral'}`}>{r[3]}</b></span><button className="icon-button" aria-label="Download report" onClick={()=>alert('Demo export: ReportLab integration is under development.')}><Download/></button></div>)}</section>
+  const { facility } = useAuth()
+  const [assessments,setAssessments]=useState<FacilityAssessment[]>([])
+  const [documents,setDocuments]=useState<UploadedDocument[]>([])
+  const [requirements,setRequirements]=useState<Awaited<ReturnType<typeof complianceService.listFacilityRequirements>>>([])
+  const [generatedAt,setGeneratedAt]=useState('')
+  const [loading,setLoading]=useState(true)
+  const [error,setError]=useState('')
+  const load=useCallback(async()=>{
+    if(!facility)return null
+    const [assessmentRows,documentRows,requirementRows]=await Promise.all([
+      assessmentService.list(facility.id),
+      documentService.list(facility.id),
+      complianceService.listFacilityRequirements(facility.id),
+    ])
+    return {assessmentRows,documentRows,requirementRows,generatedAt:new Date().toLocaleString()}
+  },[facility])
+  useEffect(()=>{
+    let active=true
+    void load().then(data=>{
+      if(active&&data){
+        setAssessments(data.assessmentRows)
+        setDocuments(data.documentRows)
+        setRequirements(data.requirementRows)
+        setGeneratedAt(data.generatedAt)
+      }
+    }).catch(caught=>{if(active)setError(caught instanceof Error?caught.message:'Unable to load report data.')}).finally(()=>{if(active)setLoading(false)})
+    return()=>{active=false}
+  },[load])
+  const documentCategories=[...new Set(documents.map(document=>document.document_category))]
+  return <div className="page">
+    <PageHeader title="Reports" subtitle="Prepare a source-linked facility snapshot for human review." action={<button className="button primary no-print" onClick={()=>window.print()} disabled={loading||Boolean(error)}><Download size={16}/> Print / Save as PDF</button>} />
+    <div className="demo-banner no-print"><span className="status-pill neutral">HUMAN REVIEW</span><p>This report summarises saved workspace data and rule matches; it is not a compliance certificate or a complete list of legal obligations.</p></div>
+    {error&&<p className="auth-feedback error no-print" role="alert">Unable to prepare report: {error}</p>}
+    {loading?<LoadingIndicator label="Preparing report data…" inline/>:facility&&!error&&<article className="print-report">
+      <header className="report-title"><Brand/><div><h1>Facility compliance review snapshot</h1><p>Generated {generatedAt}</p></div></header>
+      <p className="report-disclaimer">Human review required. This snapshot is based only on information saved in NIYAM and reviewed rule records currently available in the catalog. It does not certify compliance, establish legal obligations, or replace advice from a qualified professional.</p>
+      <section><h2>Facility profile</h2><dl className="report-facts">
+        <div><dt>Facility</dt><dd>{facility.name}</dd></div>
+        <div><dt>Type</dt><dd>{facility.facility_type}</dd></div>
+        <div><dt>Location</dt><dd>{[facility.district,facility.city,facility.state].filter(Boolean).join(', ')}</dd></div>
+        <div><dt>Ownership</dt><dd>{facility.ownership_type??'Not provided'}</dd></div>
+        <div><dt>Bed capacity</dt><dd>{facility.bed_capacity??'Not provided'}</dd></div>
+      </dl></section>
+      <section><h2>Workspace records</h2><p>{documents.length} uploaded PDF(s); {assessments.length} assessment record(s).</p><p>Document categories: {documentCategories.length?documentCategories.join(', '):'None recorded'}. Uploaded files are not treated as verified evidence for any requirement.</p></section>
+      <section><h2>Rule applicability results</h2>{requirements.length?requirements.map(item=><div className="report-requirement" key={item.requirement_id??item.title}>
+        <h3>{item.title??'Unnamed requirement'} <span>{item.status.replaceAll('_',' ')}</span></h3>
+        <p>{item.reason}</p>
+        <p>{[item.jurisdiction,item.issuing_authority,item.provision_reference].filter(Boolean).join(' · ')}</p>
+        {item.source.url&&<p>Source: {item.source.title??item.source.url} — {item.source.url}</p>}
+        <strong>Human review required</strong>
+      </div>):<p>No reviewed requirements are available for this facility. This does not mean the facility has no regulatory obligations.</p>}</section>
+      <section><h2>Assessment records</h2>{assessments.length?<ul>{assessments.map(item=><li key={item.id}>{item.assessment_name} — {item.assessment_status}; {item.overall_progress}% recorded progress</li>)}</ul>:<p>No assessment records have been created.</p>}</section>
+    </article>}
   </div>
 }
 

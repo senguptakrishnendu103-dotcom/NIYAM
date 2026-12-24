@@ -60,3 +60,29 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 :root[data-theme=dark] { --background:#101722; --foreground:#e2e8f0; --card:#1b2635; --card-foreground:#e2e8f0; --popover:#1b2635; --popover-foreground:#e2e8f0; --primary:#57c2b5; --primary-foreground:#10243b; --secondary:#263447; --secondary-foreground:#d5e6e2; --muted:#263447; --muted-foreground:#aab6c6; --accent:#263447; --accent-foreground:#e2e8f0; --destructive:#b56452; --border:#334155; --input:#334155; --ring:#57c2b5; }
+.field-hint { color:var(--muted-foreground);font-size:12px;line-height:1.5;margin:0 0 12px; }
+.extraction-panel { margin-bottom:16px;padding-bottom:14px; }
+.extraction-panel>.field-hint { padding:0 18px; }
+.extracted-text { max-height:420px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--background);border:1px solid var(--border);border-radius:7px;margin:0 18px 8px;padding:14px;color:var(--foreground);font-family:inherit;font-size:12px;line-height:1.6; }
+.print-report { background:#fff;border:1px solid var(--border);border-radius:9px;padding:28px;color:var(--foreground); }
+.report-title { display:flex;align-items:center;gap:22px;border-bottom:1px solid var(--border);padding-bottom:18px; }
+.report-title h1 { font-size:24px;margin:0 0 6px; }
+.report-title p,.report-requirement p { color:var(--muted-foreground);font-size:12px;line-height:1.5; }
+.print-report>section { border-bottom:1px solid var(--border);padding:18px 0; }
+.print-report>section h2 { font-size:16px;margin:0 0 12px; }
+.print-report>section h3 { font-size:13px; }
+.report-facts { display:grid;grid-template-columns:1fr 1fr;gap:10px 20px; }
+.report-facts div { display:flex;gap:8px;font-size:12px; }
+.report-facts dt { color:var(--muted-foreground);font-weight:700; }
+.report-facts dd { margin:0; }
+.report-requirement { border-top:1px solid var(--border);padding:8px 0;break-inside:avoid; }
+.report-requirement h3 { display:flex;justify-content:space-between;gap:12px; }
+.report-requirement h3 span { font-size:10px;text-transform:capitalize; }
+@media print {
+  @page { margin:16mm; }
+  .sidebar,.page-header,.no-print { display:none!important; }
+  .app-shell,.app-main { display:block!important;width:100%!important;margin:0!important;background:#fff!important; }
+  .page { max-width:none!important;padding:0!important;margin:0!important; }
+  .print-report { border:0!important;padding:0!important; }
+  .print-report>section { break-inside:avoid; }
+}
