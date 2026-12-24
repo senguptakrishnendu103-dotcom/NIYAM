@@ -1,10 +1,12 @@
 import { useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import './landingBackground.css'
 import {
   ArrowRight, BadgeCheck, Building2, CheckCircle2, ClipboardCheck,
   Eye, EyeOff, FileSearch, ShieldCheck, Sparkles, UploadCloud
 } from 'lucide-react'
 import { Brand } from '../components/Brand'
+import { ThemeControl } from '../components/ThemeControl'
 import { authService } from '../services/authService'
 import { supabaseConfigured } from '../lib/supabase'
 
@@ -19,12 +21,19 @@ export function LandingPage() {
           <a href="#trust">Trust</a>
         </nav>
         <div className="header-actions">
+          <ThemeControl compact />
           <Link className="text-link" to="/login">Sign in</Link>
           <Link className="button primary" to="/signup">Get started <ArrowRight size={16} /></Link>
         </div>
       </header>
       <main>
         <section className="hero-section">
+          <img
+            className="hero-backdrop"
+            src="/healthcare-compliance-background.svg"
+            alt=""
+            aria-hidden="true"
+          />
           <div className="hero-copy">
             <div className="eyebrow"><Sparkles size={14} /> Healthcare compliance intelligence</div>
             <h1>Making Healthcare Compliance <span>Simpler, Smarter and More Transparent.</span></h1>
@@ -193,6 +202,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' | 'forgot' | 'rese
       <div className="auth-form-wrap">
         <Link className="mobile-brand" to="/">← NIYAM</Link>
         <form className="auth-form" onSubmit={onSubmit}>
+            <ThemeControl compact showLabel />
             <h1>{titles[mode][0]}</h1><p className="form-subtitle">{titles[mode][1]}</p>
             {(mode === 'login' || mode === 'signup') && <>
               <button className="button secondary auth-oauth-button" type="button" onClick={onGoogleSignIn} disabled={busy || !supabaseConfigured}>

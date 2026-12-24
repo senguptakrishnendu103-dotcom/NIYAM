@@ -7,6 +7,7 @@ import {
 } from 'lucide-react'
 import { useAuth } from '../hooks/useAuth'
 import { Brand } from '../components/Brand'
+import { ThemeControl } from '../components/ThemeControl'
 import { facilityService } from '../services/facilityService'
 import { documentService, MAX_DOCUMENT_SIZE } from '../services/documentService'
 import { assessmentService } from '../services/assessmentService'
@@ -76,6 +77,7 @@ export function OnboardingPage() {
       <div className="onboarding-head">
         <Brand />
         <div className="onboarding-account">
+          <ThemeControl compact showLabel />
           <span>{session?.user.email ?? 'Set up your organisation'}</span>
           {session?.user.email && <button type="button" className="button secondary small" onClick={switchAccount}>Switch account</button>}
         </div>
@@ -104,7 +106,7 @@ export function OnboardingPage() {
 }
 
 function PageHeader({ title, subtitle, action }: { title: string; subtitle: string; action?: React.ReactNode }) {
-  return <div className="page-header"><div><h1>{title}</h1><p>{subtitle}</p></div><div className="page-actions">{action}<button className="icon-button notification" aria-label="Notifications"><Bell size={18} /><span /></button></div></div>
+  return <div className="page-header"><div><h1>{title}</h1><p>{subtitle}</p></div><div className="page-actions"><ThemeControl compact />{action}<button className="icon-button notification" aria-label="Notifications"><Bell size={18} /><span /></button></div></div>
 }
 
 export function DashboardPage() {

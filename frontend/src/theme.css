@@ -1,0 +1,269 @@
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  color: #e2e8f0;
+  background: #101722;
+  --navy: #e6edf5;
+  --teal: #57c2b5;
+  --teal-dark: #37a99c;
+  --line: #334155;
+  --muted: #aab6c6;
+}
+
+:root[data-theme='dark'] body,
+:root[data-theme='dark'] .public-page,
+:root[data-theme='dark'] .auth-page,
+:root[data-theme='dark'] .onboarding-page,
+:root[data-theme='dark'] .app-shell {
+  background: #101722;
+  color: #e2e8f0;
+}
+
+:root[data-theme='dark'] .public-header,
+:root[data-theme='dark'] .onboarding-head,
+:root[data-theme='dark'] .assessment-card,
+:root[data-theme='dark'] .feature-card,
+:root[data-theme='dark'] .step-card,
+:root[data-theme='dark'] .onboarding-form,
+:root[data-theme='dark'] .metric-card,
+:root[data-theme='dark'] .panel,
+:root[data-theme='dark'] .profile-card,
+:root[data-theme='dark'] .chat-panel,
+:root[data-theme='dark'] .conversations,
+:root[data-theme='dark'] .upload-zone,
+:root[data-theme='dark'] .search-box,
+:root[data-theme='dark'] .suggestions button,
+:root[data-theme='dark'] .notification,
+:root[data-theme='dark'] .auth-form input,
+:root[data-theme='dark'] .onboarding-form input,
+:root[data-theme='dark'] .onboarding-form select,
+:root[data-theme='dark'] .onboarding-form textarea,
+:root[data-theme='dark'] .settings-form input,
+:root[data-theme='dark'] .settings-form select,
+:root[data-theme='dark'] .settings-form textarea,
+:root[data-theme='dark'] .document-category select {
+  border-color: #334155;
+  background-color: #1b2635;
+  color: #e2e8f0;
+}
+
+:root[data-theme='dark'] .feature-section,
+:root[data-theme='dark'] .how-section,
+:root[data-theme='dark'] .facility-row,
+:root[data-theme='dark'] .settings-tabs button.active,
+:root[data-theme='dark'] .conversation.active,
+:root[data-theme='dark'] .finding-index,
+:root[data-theme='dark'] .message-avatar,
+:root[data-theme='dark'] .message p,
+:root[data-theme='dark'] .demo-banner,
+:root[data-theme='dark'] .table-head,
+:root[data-theme='dark'] .report-head {
+  background-color: #182333;
+}
+
+:root[data-theme='dark'] .hero-section {
+  background:
+    radial-gradient(circle at 85% 20%, rgba(39, 103, 101, 0.23) 0, transparent 32%),
+    linear-gradient(135deg, #111c2a, #152432);
+}
+
+:root[data-theme='dark'] .visual-grid {
+  background-image: linear-gradient(#31434e 1px, transparent 1px), linear-gradient(90deg, #31434e 1px, transparent 1px);
+}
+
+:root[data-theme='dark'] .mini-stats div {
+  border-color: #334155;
+}
+
+:root[data-theme='dark'] .facility-row span,
+:root[data-theme='dark'] .card-head,
+:root[data-theme='dark'] .mini-stats span,
+:root[data-theme='dark'] .empty-state {
+  color: #aab6c6;
+}
+
+:root[data-theme='dark'] .feature-card:hover {
+  border-color: #557b7b;
+}
+
+:root[data-theme='dark'] .assessment-summary > span {
+  color: #aab6c6;
+}
+
+:root[data-theme='dark'] .metric-icon {
+  background-color: #182333;
+}
+
+:root[data-theme='dark'] .search-box input,
+:root[data-theme='dark'] .chat-input input {
+  background-color: transparent;
+  color: #e2e8f0;
+}
+
+:root[data-theme='dark'] .trust-section,
+:root[data-theme='dark'] .sidebar {
+  background-color: #0b1220;
+}
+
+:root[data-theme='dark'] .public-header,
+:root[data-theme='dark'] .public-page footer,
+:root[data-theme='dark'] .onboarding-head,
+:root[data-theme='dark'] .panel,
+:root[data-theme='dark'] .metric-card,
+:root[data-theme='dark'] .assessment-card,
+:root[data-theme='dark'] .feature-card,
+:root[data-theme='dark'] .step-card,
+:root[data-theme='dark'] .onboarding-form,
+:root[data-theme='dark'] .profile-card,
+:root[data-theme='dark'] .chat-panel,
+:root[data-theme='dark'] .upload-zone {
+  border-color: #334155;
+}
+
+:root[data-theme='dark'] .public-header nav,
+:root[data-theme='dark'] .theme-control,
+:root[data-theme='dark'] .hero-copy > p,
+:root[data-theme='dark'] .section-heading > p,
+:root[data-theme='dark'] .feature-card p,
+:root[data-theme='dark'] .step-card p,
+:root[data-theme='dark'] .form-subtitle,
+:root[data-theme='dark'] .auth-form label,
+:root[data-theme='dark'] .onboarding-form label,
+:root[data-theme='dark'] .settings-form label,
+:root[data-theme='dark'] .onboarding-account > span,
+:root[data-theme='dark'] .step-heading p,
+:root[data-theme='dark'] .page-header p,
+:root[data-theme='dark'] .panel-head p,
+:root[data-theme='dark'] .metric-card span,
+:root[data-theme='dark'] .metric-card small,
+:root[data-theme='dark'] .demo-banner p,
+:root[data-theme='dark'] .table-row,
+:root[data-theme='dark'] .document-category,
+:root[data-theme='dark'] .finding p,
+:root[data-theme='dark'] .finding small,
+:root[data-theme='dark'] .privacy-content p,
+:root[data-theme='dark'] .conversation small,
+:root[data-theme='dark'] .chat-head span,
+:root[data-theme='dark'] .source-note,
+:root[data-theme='dark'] .report-grid,
+:root[data-theme='dark'] .switch-auth,
+:root[data-theme='dark'] .public-page footer p {
+  color: #aab6c6;
+}
+
+:root[data-theme='dark'] h1,
+:root[data-theme='dark'] h2,
+:root[data-theme='dark'] h3,
+:root[data-theme='dark'] .brand-name,
+:root[data-theme='dark'] .hero-copy h1,
+:root[data-theme='dark'] .section-heading h2,
+:root[data-theme='dark'] .panel-head h2,
+:root[data-theme='dark'] .page-header h1,
+:root[data-theme='dark'] .assessment-name strong,
+:root[data-theme='dark'] .doc-name strong,
+:root[data-theme='dark'] .report-name {
+  color: #e6edf5;
+}
+
+:root[data-theme='dark'] .auth-form input::placeholder,
+:root[data-theme='dark'] .onboarding-form input::placeholder,
+:root[data-theme='dark'] .onboarding-form textarea::placeholder,
+:root[data-theme='dark'] .settings-form input::placeholder,
+:root[data-theme='dark'] .settings-form textarea::placeholder {
+  color: #8291a4;
+}
+
+:root[data-theme='dark'] .button.secondary,
+:root[data-theme='dark'] .notification,
+:root[data-theme='dark'] .suggestions button {
+  border-color: #475569;
+  background: #1b2635;
+  color: #e2e8f0;
+}
+
+:root[data-theme='dark'] .button.secondary:hover,
+:root[data-theme='dark'] .suggestions button:hover {
+  border-color: #6b829b;
+}
+
+:root[data-theme='dark'] .table-row,
+:root[data-theme='dark'] .finding,
+:root[data-theme='dark'] .panel-head,
+:root[data-theme='dark'] .chat-head,
+:root[data-theme='dark'] .chat-input,
+:root[data-theme='dark'] .status-summary div,
+:root[data-theme='dark'] .report-grid {
+  border-color: #2c394b;
+}
+
+:root[data-theme='dark'] .message.user p {
+  background: #203a50;
+  color: #e2e8f0;
+}
+
+:root[data-theme='dark'] .demo-note,
+:root[data-theme='dark'] .status-pill.neutral,
+:root[data-theme='dark'] .demo-badge {
+  background: #263448;
+  color: #c0ccda;
+}
+
+:root[data-theme='dark'] .auth-feedback.error {
+  color: #ffb4a8;
+  background: #382321;
+  border-color: #67413d;
+}
+
+:root[data-theme='dark'] .auth-feedback.success {
+  color: #9ce5d5;
+  background: #18372f;
+  border-color: #2b6254;
+}
+
+:root[data-theme='dark'] .file-type.pdf,
+:root[data-theme='dark'] .metric-icon.coral {
+  background: #3b2929;
+}
+
+:root[data-theme='dark'] .metric-icon.amber {
+  background: #3b3425;
+}
+
+:root[data-theme='dark'] .metric-icon.blue {
+  background: #263449;
+}
+
+:root[data-theme='dark'] .metric-icon.teal,
+:root[data-theme='dark'] .organisation-avatar {
+  background: #1d3938;
+}
+
+:root[data-theme='dark'] .onboarding-progress span {
+  border-color: #475569;
+  color: #aab6c6;
+}
+
+:root[data-theme='dark'] .onboarding-progress span.done {
+  color: #fff;
+}
+
+:root[data-theme='dark'] .auth-form input:focus,
+:root[data-theme='dark'] .onboarding-form input:focus,
+:root[data-theme='dark'] .onboarding-form textarea:focus,
+:root[data-theme='dark'] .settings-form input:focus,
+:root[data-theme='dark'] .settings-form textarea:focus {
+  border-color: #57c2b5;
+  box-shadow: 0 0 0 3px rgba(87, 194, 181, 0.16);
+}
+
+:root[data-theme='dark'] .settings-tabs button {
+  color: #aab6c6;
+}
+
+:root[data-theme='dark'] .settings-tabs button.active {
+  color: #79d5ca;
+}
+
+:root[data-theme='dark'] .table-head,
+:root[data-theme='dark'] .report-head {
+  color: #9eacbe;
+}

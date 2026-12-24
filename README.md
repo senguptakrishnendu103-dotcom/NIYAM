@@ -13,6 +13,8 @@ NIYAM is a healthcare compliance intelligence workspace for the Indian healthcar
 - Database-backed assessment records and dashboard counts
 - Facility-membership RLS policies for organisation-scoped records and private storage
 - FastAPI health endpoint and Supabase JWT-protected `/api/me` endpoint
+- Persistent light/dark theme preference with an animated appearance toggle
+- Original healthcare-compliance illustration on the landing page, served locally as SVG
 
 AI responses, regulatory citations, OCR, document extraction, notification delivery, and PDF report generation remain demo or future-phase features. NIYAM does not make legal compliance decisions. Do not upload patient-identifiable information.
 

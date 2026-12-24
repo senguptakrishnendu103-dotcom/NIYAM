@@ -2,14 +2,17 @@ import { useCallback, useEffect, useState } from 'react'
 import { ArrowRight, Download, FileText, Send } from 'lucide-react'
 import { DemoBadge } from '../components/DemoBadge'
 import { LoadingIndicator } from '../components/LoadingIndicator'
+import { ThemeControl } from '../components/ThemeControl'
+import { ThemeSwitch } from '../components/ThemeSwitch'
 import { useAuth } from '../hooks/useAuth'
+import { useTheme } from '../hooks/useTheme'
 import { assessmentService } from '../services/assessmentService'
 import { profileService } from '../services/profileService'
 import { supabaseConfigured } from '../lib/supabase'
 import type { FacilityAssessment } from '../services/assessmentService'
 
 function PageHeader({ title, subtitle, action }: { title: string; subtitle: string; action?: React.ReactNode }) {
-  return <div className="page-header"><div><h1>{title}</h1><p>{subtitle}</p></div><div className="page-actions">{action}</div></div>
+  return <div className="page-header"><div><h1>{title}</h1><p>{subtitle}</p></div><div className="page-actions"><ThemeControl compact />{action}</div></div>
 }
 
 export function AssessmentsPage() {
@@ -84,6 +87,7 @@ export function ReportsPage() {
 export function SettingsPage() {
   const [tab,setTab]=useState('Organisation')
   const { facility, session } = useAuth()
+  const { theme, setTheme } = useTheme()
   const [fullName,setFullName]=useState('')
   const [email,setEmail]=useState('')
   const [busy,setBusy]=useState(false)
@@ -107,7 +111,7 @@ export function SettingsPage() {
       <PageHeader title="Settings" subtitle="Manage profile, preferences and account security." />
       <div className="settings-layout">
         <aside className="panel settings-tabs">
-          {['Organisation','User profile','Notifications','Security & privacy'].map(t =>
+          {['Organisation','User profile','Appearance','Notifications','Security & privacy'].map(t =>
             <button className={tab===t?'active':''} key={t} onClick={()=>setTab(t)}>{t}</button>
           )}
         </aside>
@@ -116,6 +120,16 @@ export function SettingsPage() {
           {feedback&&<p className={feedback.includes('saved')?'auth-feedback success':'auth-feedback error'} role="status">{feedback}</p>}
           {tab==='Notifications' ? (
             <div className="privacy-content"><h3>Notification preferences</h3><p>Notification delivery and preference persistence are not connected yet.</p></div>
+          ) : tab==='Appearance' ? (
+            <div className="privacy-content">
+              <div className="appearance-setting">
+                <div>
+                  <h3>Dark theme</h3>
+                  <p>Use a darker colour palette across NIYAM. Your choice is saved on this device.</p>
+                </div>
+                <ThemeSwitch checked={theme === 'dark'} onChange={checked => setTheme(checked ? 'dark' : 'light')} />
+              </div>
+            </div>
           ) : tab==='Security & privacy' ? (
             <div className="privacy-content">
               <h3>{supabaseConfigured?'Supabase security enabled':'Supabase setup required'}</h3>

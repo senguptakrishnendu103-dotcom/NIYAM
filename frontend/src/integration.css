@@ -1,11 +1,18 @@
 .auth-feedback{padding:11px 12px;border-radius:7px;font-size:12px;line-height:1.5;margin:10px 0}
 .auth-feedback.error{color:#984f42;background:#faeeeb;border:1px solid #f2d9d3}
 .auth-feedback.success{color:#2f7467;background:#eaf5f1;border:1px solid #d6ebe4}
+.theme-control{display:flex;align-items:center;justify-content:space-between;gap:10px;color:#66758a;font-size:12px}
+.theme-control--compact .niyam-theme-switch{--toggle-size:12px}
+.auth-form>.theme-control{margin-bottom:18px}
+.appearance-setting .theme-control{justify-content:flex-end}
 .auth-oauth-button{width:100%;gap:10px}
 .google-mark{font-family:Arial,sans-serif;font-size:18px;font-weight:700;color:#4285f4}
 .auth-magic-link-button{width:100%}
 .auth-divider{display:flex;align-items:center;gap:12px;margin:20px 0;color:#8491a0;font-size:11px}
 .auth-divider:before,.auth-divider:after{content:"";height:1px;flex:1;background:#e5ecea}
+.appearance-setting{display:flex;align-items:center;justify-content:space-between;gap:24px}
+.appearance-setting h3{margin:0 0 8px;font-size:14px}
+.appearance-setting p{max-width:520px;margin:0;color:#738096;font-size:12px;line-height:1.6}
 .auth-form .password-input{display:flex;position:relative}
 .auth-form .password-input input{width:100%;padding-right:44px}
 .password-toggle{position:absolute;right:4px;top:5px}
