@@ -1,0 +1,24 @@
+.auth-feedback{padding:11px 12px;border-radius:7px;font-size:12px;line-height:1.5;margin:10px 0}
+.auth-feedback.error{color:#984f42;background:#faeeeb;border:1px solid #f2d9d3}
+.auth-feedback.success{color:#2f7467;background:#eaf5f1;border:1px solid #d6ebe4}
+.route-message{min-height:100vh;display:grid;place-items:center;color:#627386;font-size:14px}
+.auth-form .password-input{display:flex;position:relative}
+.auth-form .password-input input{width:100%;padding-right:44px}
+.password-toggle{position:absolute;right:4px;top:5px}
+.password-strength{font-size:10px;color:#788a98}
+.auth-button:disabled,.button:disabled{opacity:.55;cursor:not-allowed;transform:none}
+.empty-state{padding:22px;color:#8390a0;font-size:12px;text-align:center}
+.document-category{display:flex;align-items:center;gap:7px;color:#6f7e90;font-size:10px;white-space:nowrap}
+.document-category select{height:34px;max-width:190px;border:1px solid #e1e8e6;border-radius:6px;background:#fff;color:#56677a;font-size:10px;padding:0 8px}
+.document-panel .table-row{grid-template-columns:minmax(190px,2fr) minmax(100px,1.1fr) minmax(100px,1fr) minmax(90px,.8fr) minmax(90px,.8fr) 76px}
+.document-actions{display:flex;gap:2px}
+.upload-zone{cursor:pointer}
+.upload-zone.dragging{background:#edf7f4;border-color:#47978d}
+.upload-progress{width:min(300px,80%);height:4px;margin-top:9px;border-radius:8px;overflow:hidden;background:#e6eeeb}
+.upload-progress span{display:block;width:38%;height:100%;background:#26877d;animation:upload-indeterminate 1.2s ease-in-out infinite}
+@keyframes upload-indeterminate{0%{transform:translateX(-110%)}100%{transform:translateX(280%)}}
+.new-assessment-row{display:flex;gap:10px;padding:16px;border-bottom:1px solid #edf1ef}
+.new-assessment-row input{height:38px;flex:1;min-width:0;border:1px solid #dde6e3;border-radius:7px;padding:0 11px}
+.sidebar-error{font-size:10px;color:#ffd1c8;padding:8px}
+@media(max-width:820px){.document-panel .table-row{min-width:790px}.document-panel .table-toolbar{height:auto;gap:8px;flex-wrap:wrap}.document-category select{max-width:145px}}
+@media(max-width:560px){.document-panel .table-toolbar{align-items:stretch}.document-category{flex:1;justify-content:space-between}.document-category select{max-width:150px}.new-assessment-row{flex-direction:column}}
