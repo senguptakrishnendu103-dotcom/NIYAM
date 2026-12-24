@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { ArrowRight, Download, FileText, Send } from 'lucide-react'
 import { DemoBadge } from '../components/DemoBadge'
+import { LoadingIndicator } from '../components/LoadingIndicator'
 import { useAuth } from '../hooks/useAuth'
 import { assessmentService } from '../services/assessmentService'
 import { profileService } from '../services/profileService'
@@ -39,7 +40,7 @@ export function AssessmentsPage() {
     <section className="panel findings-panel">
       <div className="panel-head"><div><h2>Your assessments</h2><p>Progress is updated only from saved assessment records.</p></div></div>
       <div className="new-assessment-row"><input aria-label="Assessment name" value={name} onChange={e=>setName(e.target.value)} placeholder="Name a new assessment"/><button className="button primary" onClick={()=>void create()} disabled={busy||!name.trim()}>{busy?'Creating…':'Create assessment'}</button></div>
-      {loading?<p className="empty-state">Loading assessments…</p>:rows.length?rows.map(row=><article className="finding" key={row.id}>
+      {loading?<LoadingIndicator label="Loading assessments…" inline/>:rows.length?rows.map(row=><article className="finding" key={row.id}>
         <div className="finding-main"><span className="finding-index"><FileText size={15}/></span><div><h3>{row.assessment_name}</h3><p>Created {new Date(row.created_at).toLocaleDateString()}</p><small>{row.overall_progress}% recorded progress</small></div></div>
         <span className="status-pill neutral">{row.assessment_status}</span>
       </article>):<p className="empty-state">No assessment records yet. Create one to start organising a human-led review.</p>}
