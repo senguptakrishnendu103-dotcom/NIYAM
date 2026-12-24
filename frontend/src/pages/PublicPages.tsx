@@ -1,9 +1,9 @@
 import { useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import './landingBackground.css'
+import './landingPage.css'
 import {
   ArrowRight, BadgeCheck, Building2, CheckCircle2, ClipboardCheck,
-  Eye, EyeOff, FileSearch, ShieldCheck, Sparkles, UploadCloud
+  Eye, EyeOff, FileSearch, Menu, ShieldCheck, X
 } from 'lucide-react'
 import { Brand } from '../components/Brand'
 import { ThemeControl } from '../components/ThemeControl'
@@ -11,73 +11,92 @@ import { authService } from '../services/authService'
 import { supabaseConfigured } from '../lib/supabase'
 
 export function LandingPage() {
+  const [menuOpen, setMenuOpen] = useState(false)
+
   return (
     <div className="public-page">
       <header className="public-header">
         <Brand />
-        <nav>
-          <a href="#platform">Platform</a>
-          <a href="#how">How it works</a>
-          <a href="#trust">Trust</a>
+        <nav className={`public-nav${menuOpen ? ' public-nav--open' : ''}`} id="public-navigation" aria-label="Main navigation">
+          <a href="#platform" onClick={() => setMenuOpen(false)}>Platform</a>
+          <a href="#how" onClick={() => setMenuOpen(false)}>How it works</a>
+          <a href="#trust" onClick={() => setMenuOpen(false)}>Trust</a>
         </nav>
         <div className="header-actions">
           <ThemeControl compact />
           <Link className="text-link" to="/login">Sign in</Link>
-          <Link className="button primary" to="/signup">Get started <ArrowRight size={16} /></Link>
+          <button
+            className="mobile-menu-toggle"
+            type="button"
+            aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+            aria-controls="public-navigation"
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen(open => !open)}
+          >
+            {menuOpen ? <X size={18} /> : <Menu size={18} />}
+          </button>
+          <Link className="button primary" to="/signup" aria-label="Get started">
+            <span>Get started</span>
+            <ArrowRight size={16} />
+          </Link>
         </div>
       </header>
       <main>
         <section className="hero-section">
           <img
             className="hero-backdrop"
-            src="/healthcare-compliance-background.svg"
+            src="/niyam-compliance-backdrop.svg"
             alt=""
             aria-hidden="true"
           />
           <div className="hero-copy">
-            <div className="eyebrow"><Sparkles size={14} /> Healthcare compliance intelligence</div>
-            <h1>Making Healthcare Compliance <span>Simpler, Smarter and More Transparent.</span></h1>
-            <p>NIYAM brings regulatory intelligence, document analysis and compliance workflows together to help healthcare organisations understand and manage their responsibilities.</p>
+            <div className="eyebrow"><Building2 size={14} /> Healthcare compliance workspace for India</div>
+            <h1>Bring compliance evidence <span>into clear view.</span></h1>
+            <p>NIYAM gives Indian healthcare organisations one place for facility PDFs, assessment records, and saved review progress.</p>
             <div className="hero-actions">
-              <Link className="button primary large" to="/signup">Get started <ArrowRight size={17} /></Link>
-              <a className="button secondary large" href="#platform">Explore platform</a>
+              <Link className="button primary large" to="/signup">Create your workspace <ArrowRight size={17} /></Link>
+              <a className="button secondary large" href="#how">See how it works</a>
             </div>
-            <div className="hero-proof"><ShieldCheck size={18} /><span>Decision support, not a substitute for professional regulatory review</span></div>
+            <div className="hero-proof"><ShieldCheck size={18} /><span>Built to organise review, not replace qualified regulatory judgment.</span></div>
           </div>
           <div className="hero-visual">
             <div className="visual-grid" />
             <div className="assessment-card">
-              <div className="card-head"><span>Compliance workspace</span><span className="status-dot">Live preview</span></div>
-              <div className="facility-row"><div className="facility-icon"><Building2 size={20} /></div><div><strong>Akshaya Multispeciality</strong><span>Hospital · Kolkata, West Bengal</span></div></div>
-              <div className="progress-area"><div className="progress-label"><span>Assessment readiness</span><strong>68%</strong></div><div className="progress-track"><span style={{ width: '68%' }} /></div></div>
+              <div className="card-head"><span>Workspace preview</span><span className="sample-badge">Sample data</span></div>
+              <div className="facility-row"><div className="facility-icon"><Building2 size={20} /></div><div><strong>Example healthcare facility</strong><span>Illustrative workspace · India</span></div></div>
+              <div className="progress-area"><div className="progress-label"><span>Recorded progress</span><strong>68%</strong></div><div className="progress-track"><span style={{ width: '68%' }} /></div></div>
               <div className="mini-stats">
-                <div><strong>14</strong><span>Evidence found</span></div>
+                <div><strong>14</strong><span>Evidence added</span></div>
                 <div><strong>6</strong><span>Needs review</span></div>
-                <div><strong>4</strong><span>Missing</span></div>
+                <div><strong>4</strong><span>Still to add</span></div>
               </div>
             </div>
           </div>
         </section>
         <section className="feature-section" id="platform">
-          <div className="section-heading"><div><span className="eyebrow">The platform</span><h2>One clear view of compliance</h2></div><p>Organise evidence, review requirements and maintain structured records in a single secure workspace.</p></div>
+          <div className="section-heading"><div><span className="eyebrow">A practical workspace</span><h2>Keep the evidence and the review in view.</h2></div><p>Facility files and assessment records stay organised together, with saved progress easy to follow.</p></div>
           <div className="feature-grid">
-            <Feature icon={<FileSearch />} title="Document intelligence" text="Organise compliance documents and prepare them for structured evidence review." />
-            <Feature icon={<ClipboardCheck />} title="Assessment workflows" text="Track requirements through clear, human-reviewed status definitions." />
-            <Feature icon={<UploadCloud />} title="Evidence management" text="Upload, search and categorise facility documents with a centralised record." />
-            <Feature icon={<Sparkles />} title="AI-assisted questions" text="Explore regulatory content through a traceable assistant experience." />
+            <Feature icon={<FileSearch />} title="Find facility documents" text="Upload, categorise, preview, and manage PDF evidence in one place." />
+            <Feature icon={<ClipboardCheck />} title="Track assessment records" text="Create facility-specific records and keep their saved status and progress visible." />
+            <Feature icon={<CheckCircle2 />} title="See what needs attention" text="Keep evidence added, items for review, and outstanding records easy to scan." />
+            <Feature icon={<ShieldCheck />} title="Keep access controlled" text="When connected to Supabase, facility-scoped policies protect records and PDF storage." />
           </div>
         </section>
         <section className="how-section" id="how">
-          <div className="section-heading"><div><span className="eyebrow">How it works</span><h2>From documents to clarity</h2></div></div>
+          <div className="section-heading"><div><span className="eyebrow">How it works</span><h2>A straightforward path from setup to review.</h2></div></div>
           <div className="steps">
-            <Step number="01" title="Set up your organisation" text="Define facility details and areas relevant to the organisation." />
-            <Step number="02" title="Upload evidence" text="Build a structured, searchable compliance document library." />
-            <Step number="03" title="Review assessments" text="Track findings and next actions with human oversight." />
+            <Step number="01" title="Set up your facility" text="Add organisation and facility details to establish a workspace for your records." />
+            <Step number="02" title="Add source documents" text="Upload and categorise PDFs so evidence stays easy to locate." />
+            <Step number="03" title="Record review progress" text="Create assessment records and keep saved status and progress visible to reviewers." />
           </div>
         </section>
         <section className="trust-section" id="trust">
-          <div><BadgeCheck size={30} /><h2>Built for responsible use</h2><p>NIYAM separates demo workflows from legal conclusions and keeps human review at the centre of every assessment.</p></div>
-          <div className="trust-points"><span><CheckCircle2 /> Transparent statuses</span><span><CheckCircle2 /> Source-aware architecture</span><span><CheckCircle2 /> Privacy-first foundations</span></div>
+          <div><BadgeCheck size={30} /><h2>A workspace for organisation—not legal conclusions.</h2><p>NIYAM helps structure facility documents and assessment records. It does not determine compliance or provide verified regulatory citations; qualified professionals remain responsible for review.</p></div>
+          <div className="trust-points"><span><CheckCircle2 /> Human review stays in control</span><span><CheckCircle2 /> Source documents stay central</span><span><CheckCircle2 /> Facility-scoped access policies</span></div>
+        </section>
+        <section className="final-cta">
+          <div><span className="eyebrow">Start with a clear workspace</span><h2>Make your next review easier to organise.</h2><p>Bring facility PDFs and assessment records together in NIYAM.</p></div>
+          <Link className="button primary large" to="/signup">Create your workspace <ArrowRight size={17} /></Link>
         </section>
       </main>
       <footer><Brand /><p>Compliance. With clarity.</p><span>© 2026 NIYAM. MVP foundation.</span></footer>

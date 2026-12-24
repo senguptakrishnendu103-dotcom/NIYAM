@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   ArrowRight, Bell, Building2, CircleAlert,
   Clock3, FileCheck2, FolderOpen,
@@ -126,20 +126,20 @@ export function DashboardPage() {
     <PageHeader title={`Good morning, ${facility?.name ?? 'there'}`} subtitle="Your organisation's compliance workspace overview." />
     {error && <p className="auth-feedback error" role="alert">{error}</p>}
     <div className="overview-grid">
-      <div className="metric-card"><div className="metric-icon teal"><FolderOpen /></div><div><span>Total documents</span><strong>{documents.length}</strong><small>Stored securely in your facility</small></div></div>
-      <div className="metric-card"><div className="metric-icon amber"><Clock3 /></div><div><span>Awaiting review</span><strong>{pending}</strong><small>Document review status</small></div></div>
-      <div className="metric-card"><div className="metric-icon blue"><FileCheck2 /></div><div><span>Active assessments</span><strong>{assessments.length}</strong><small>Saved assessments</small></div></div>
-      <div className="metric-card"><div className="metric-icon coral"><CircleAlert /></div><div><span>Organisation type</span><strong className="metric-type">{facility?.facility_type}</strong><small>{facility?.city}, {facility?.state}</small></div></div>
+      <Link className="metric-card metric-card-link" to="/app/documents"><div className="metric-icon teal"><FolderOpen /></div><div><span>Total documents</span><strong>{documents.length}</strong><small>Open your facility files</small></div></Link>
+      <Link className="metric-card metric-card-link" to="/app/documents?review=needs-review"><div className="metric-icon amber"><Clock3 /></div><div><span>Awaiting review</span><strong>{pending}</strong><small>Open the review queue</small></div></Link>
+      <Link className="metric-card metric-card-link" to="/app/assessments"><div className="metric-icon blue"><FileCheck2 /></div><div><span>Active assessments</span><strong>{assessments.length}</strong><small>Continue a human-led review</small></div></Link>
+      <Link className="metric-card metric-card-link" to="/app/organisation"><div className="metric-icon coral"><CircleAlert /></div><div><span>Organisation type</span><strong className="metric-type">{facility?.facility_type}</strong><small>{facility?.city}, {facility?.state}</small></div></Link>
     </div>
     <div className="dashboard-grid">
       <section className="panel assessment-panel"><div className="panel-head"><div><h2>Compliance assessment overview</h2><p>Demonstration progress across selected areas</p></div><Link to="/app/assessments">View all <ArrowRight size={14} /></Link></div>
         <div className="assessment-list">
-          {assessments.length ? assessments.slice(0,4).map(row=><AssessmentRow key={row.id} title={row.assessment_name} count={row.assessment_status} progress={row.overall_progress} status={row.assessment_status}/>) : <p className="empty-state">No assessments have been created yet.</p>}
+          {assessments.length ? assessments.slice(0,4).map(row=><AssessmentRow key={row.id} title={row.assessment_name} count={row.assessment_status} progress={row.overall_progress} status={row.assessment_status}/>) : <p className="empty-state">No assessments yet. <Link to="/app/assessments">Create your first assessment <ArrowRight size={13}/></Link></p>}
         </div>
       </section>
       <section className="panel activity-panel"><div className="panel-head"><div><h2>Recent activity</h2><p>Latest workspace updates</p></div></div>
         <div className="activity-list">
-          {documents.length ? documents.slice(0,4).map(doc=><Activity key={doc.id} icon={<UploadCloud />} title={`${doc.file_name} uploaded`} meta={`${doc.review_status} · ${new Date(doc.uploaded_at).toLocaleDateString()}`}/>) : <p className="empty-state">No documents uploaded yet.</p>}
+          {documents.length ? documents.slice(0,4).map(doc=><Activity key={doc.id} icon={<UploadCloud />} title={`${doc.file_name} uploaded`} meta={`${doc.review_status} · ${new Date(doc.uploaded_at).toLocaleDateString()}`}/>) : <p className="empty-state">No documents yet. <Link to="/app/documents">Upload your first PDF <ArrowRight size={13}/></Link></p>}
         </div>
       </section>
     </div>
@@ -179,6 +179,7 @@ export function OrganisationPage() {
 
 export function DocumentsPage() {
   const [query, setQuery] = useState('')
+  const [searchParams,setSearchParams] = useSearchParams()
   const { facility, session } = useAuth()
   const inputRef=useRef<HTMLInputElement>(null)
   const [docs,setDocs]=useState<UploadedDocument[]>([])
@@ -215,12 +216,23 @@ export function DocumentsPage() {
     catch(caught){setError(caught instanceof Error?caught.message:'Unable to delete document.')}
   }
   const categories=['Facility administration','Facility safety','Clinical governance','Staff qualifications','Biomedical waste','Other']
-  const visibleDocs=docs.filter(doc=>doc.file_name.toLowerCase().includes(query.toLowerCase())&&(filter==='All categories'||doc.document_category===filter))
+  const reviewFilter=searchParams.get('review')==='reviewed'?'reviewed':searchParams.get('review')==='needs-review'?'needs-review':'all'
+  const setReviewFilter=(value:string)=>{
+    const next=new URLSearchParams(searchParams)
+    if(value==='all')next.delete('review')
+    else next.set('review',value)
+    setSearchParams(next,{replace:true})
+  }
+  const visibleDocs=docs.filter(doc=>{
+    const reviewed=doc.review_status.toLowerCase()==='reviewed'
+    const matchesReview=reviewFilter==='all'||(reviewFilter==='reviewed'?reviewed:!reviewed)
+    return doc.file_name.toLowerCase().includes(query.toLowerCase())&&(filter==='All categories'||doc.document_category===filter)&&matchesReview
+  })
   return <div className="page"><PageHeader title="Documents" subtitle="Manage compliance evidence and source files." action={<button className="button primary" onClick={()=>inputRef.current?.click()} disabled={busy}><UploadCloud size={16} /> Upload PDF</button>} />
     <input ref={inputRef} type="file" accept="application/pdf,.pdf" hidden onChange={e=>void upload(e.target.files?.[0])}/>
     <div className={`upload-zone ${dragging?'dragging':''}`} onDragOver={e=>{e.preventDefault();setDragging(true)}} onDragLeave={()=>setDragging(false)} onDrop={e=>{e.preventDefault();setDragging(false);void upload(e.dataTransfer.files[0])}} onClick={()=>inputRef.current?.click()} role="button" tabIndex={0} onKeyDown={e=>{if(e.key==='Enter'||e.key===' ')inputRef.current?.click()}}><div><UploadCloud /></div><strong>{busy?'Uploading securely…':<>Drop PDF here or <span>browse</span></>}</strong><p>PDF only · Maximum {Math.floor(MAX_DOCUMENT_SIZE/1024/1024)} MB · Private storage</p>{busy&&<div className="upload-progress"><span/></div>}</div>
     {error&&<p className="auth-feedback error" role="alert">{error}</p>}{message&&<p className="auth-feedback success" role="status">{message}</p>}
-    <section className="panel document-panel"><div className="table-toolbar"><div className="search-box"><Search size={16} /><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search documents" /></div><label className="document-category">Upload category<select value={category} onChange={e=>setCategory(e.target.value)}>{categories.map(option=><option key={option}>{option}</option>)}</select></label><label className="document-category">Filter category<select value={filter} onChange={e=>setFilter(e.target.value)}><option>All categories</option>{categories.map(option=><option key={option}>{option}</option>)}</select></label></div>
+    <section className="panel document-panel"><div className="table-toolbar"><div className="search-box"><Search size={16} /><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search documents" /></div><label className="document-category">Upload category<select value={category} onChange={e=>setCategory(e.target.value)}>{categories.map(option=><option key={option}>{option}</option>)}</select></label><label className="document-category">Filter category<select value={filter} onChange={e=>setFilter(e.target.value)}><option>All categories</option>{categories.map(option=><option key={option}>{option}</option>)}</select></label><label className="document-category">Review status<select value={reviewFilter} onChange={e=>setReviewFilter(e.target.value)}><option value="all">All statuses</option><option value="needs-review">Needs review</option><option value="reviewed">Reviewed</option></select></label></div>
       <div className="document-table">
       <div className="table-row table-head"><span>Document</span><span>Category</span><span>Upload date</span><span>Uploader</span><span>Status</span><span /></div>
       {visibleDocs.map(doc=><div className="table-row" key={doc.id}><span className="doc-name"><i className="file-type pdf">PDF</i><strong>{doc.file_name}</strong></span><span>{doc.document_category}</span><span>{new Date(doc.uploaded_at).toLocaleDateString()}</span><span>{doc.uploaded_by===session?.user.id?'You':'Facility member'}</span><span><b className={`status-pill ${doc.review_status.toLowerCase()==='reviewed'?'success':'neutral'}`}>{doc.processing_status} · {doc.review_status}</b></span><span className="document-actions"><button className="icon-button" aria-label={`Preview ${doc.file_name}`} onClick={()=>void preview(doc)}><Eye size={16}/></button><button className="icon-button" aria-label={`Delete ${doc.file_name}`} onClick={()=>void remove(doc)}><Trash2 size={16}/></button></span></div>)}
