@@ -250,8 +250,8 @@
     gap: 0;
   }
 
-  .header-actions .niyam-theme-switch {
-    --toggle-size: 9px;
+  .header-actions .niyam-sky-switch {
+    --niyam-sky-switch-scale: .6;
   }
 
   .header-actions .button {
