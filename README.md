@@ -17,12 +17,14 @@ NIYAM is a healthcare compliance intelligence workspace for the Indian healthcar
 - A reviewer-controlled regulatory source catalog with source status, provenance, human review status, and audit history; no unverified requirements are seeded
 - A deterministic facility-requirement evaluator at `GET /api/facilities/{facility_id}/requirements`; it considers only approved current sources and rule versions and marks every result for human review
 - Facility applicability profiles with district, ownership, bed capacity, service/equipment facts, and optional staffing counts; unknown answers remain unknown rather than being treated as No
+- Facility evidence links between uploaded PDFs and approved requirement evidence labels, with facility-team review status
+- A deterministic, source-grounded workspace assistant at `POST /api/facilities/{facility_id}/assistant/query`; it answers from saved facility records and reviewed catalog entries only, returns source citations, and never calls a generative model
 - A print-ready facility snapshot assembled from live workspace records and rule results, with an explicit non-certificate disclaimer
 - Persistent light/dark theme preference with an animated appearance toggle
 - Tailwind CSS v4 utilities and a shadcn/ui Button styled with NIYAM's existing light/dark theme
 - Original healthcare-compliance illustration on the landing page, served locally as SVG
 
-AI document analysis, OCR, source-grounded assistant responses, notification delivery, and automated PDF report generation remain demo or future-phase features. The Reports page can print its live snapshot using the browser's Save as PDF option. Current PDF extraction only reads selectable text; scanned pages need OCR and no text is persisted. NIYAM does not make legal compliance decisions. Do not upload patient-identifiable information.
+AI document analysis, OCR, generative assistant responses, notification delivery, and automated PDF report generation remain demo or future-phase features. The workspace assistant is a deterministic lookup over saved records and reviewed catalog entries; it does not use a language model. The Reports page can print its live snapshot using the browser's Save as PDF option. Current PDF extraction only reads selectable text; scanned pages need OCR and no text is persisted. NIYAM does not make legal compliance decisions. Do not upload patient-identifiable information.
 
 ## 1. Create and configure Supabase
 
@@ -75,7 +77,7 @@ pip install -r requirements.txt
 uvicorn app.main:app --reload
 ```
 
-Open **http://localhost:8000/docs**. `GET /api/health` reports whether Supabase settings are present (not whether a live database query succeeded). `GET /api/me` requires a valid Supabase access token and validates its signature against the project's JWKS. Facility requirement evaluation and PDF text extraction require authentication and facility access; neither implies legal approval, persists extracted text, nor seeds any requirements.
+Open **http://localhost:8000/docs**. `GET /api/health` reports whether Supabase settings are present (not whether a live database query succeeded). `GET /api/me` requires a valid Supabase access token and validates its signature against the project's JWKS. Facility requirement evaluation, workspace assistant queries, and PDF text extraction require authentication and facility access; none implies legal approval, persists extracted text, or seeds any requirements.
 
 ## 4. Tests and current verification limits
 

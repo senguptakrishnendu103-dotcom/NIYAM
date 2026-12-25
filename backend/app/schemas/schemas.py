@@ -350,3 +350,44 @@ class ComplianceRequirementResponse(BaseModel):
     official_proforma_url: str | None
     verification_url: str | None
     source: ComplianceRequirementSource
+
+
+WorkspaceAssistantIntent = Literal[
+    "missing_evidence",
+    "review_preparation",
+    "assessment_summary",
+    "requirement_search",
+]
+
+
+class WorkspaceAssistantQuery(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    question: str = Field(min_length=1, max_length=500)
+
+    @field_validator("question")
+    @classmethod
+    def strip_question(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Question cannot be blank")
+        return value
+
+
+class WorkspaceAssistantCitation(BaseModel):
+    kind: Literal["regulatory_requirement", "facility_record"]
+    id: str | None
+    title: str
+    detail: str | None
+    status: str | None
+    source_title: str | None
+    source_url: str | None
+    last_verified_at: datetime | None
+
+
+class WorkspaceAssistantResponse(BaseModel):
+    intent: WorkspaceAssistantIntent
+    answer: str
+    citations: list[WorkspaceAssistantCitation]
+    disclaimer: str
+    human_review_required: bool = True

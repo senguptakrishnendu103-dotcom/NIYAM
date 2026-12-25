@@ -9,6 +9,7 @@ from jwt import PyJWKClient
 from jwt.exceptions import PyJWTError
 from jwt.exceptions import PyJWKClientConnectionError
 
+from app.assistant.workspace_assistant import answer_workspace_question
 from app.compliance.rules_engine import (
     RuleDefinitionError,
     evaluate_requirements,
@@ -35,6 +36,8 @@ from app.schemas.schemas import (
     RegulatorySourceCreate,
     RegulatorySourceResponse,
     RegulatorySourceUpdate,
+    WorkspaceAssistantQuery,
+    WorkspaceAssistantResponse,
 )
 
 router = APIRouter()
@@ -139,18 +142,14 @@ def _postgrest_in_filter(values: list[str]) -> str:
     return f"in.({','.join(quoted_values)})"
 
 
-@router.get(
-    "/facilities/{facility_id}/requirements",
-    response_model=list[ComplianceRequirementResponse],
-)
-def evaluate_facility_requirements(
+def _load_facility_and_requirements(
     facility_id: UUID,
-    user: CurrentUser = Depends(get_current_user),
-):
+    access_token: str,
+) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     facilities = supabase_request(
         "GET",
         "facilities",
-        user["access_token"],
+        access_token,
         params={
             "select": (
                 "id,name,facility_type,state,city,district,organisation_size,ownership_type,"
@@ -168,7 +167,7 @@ def evaluate_facility_requirements(
     requirements = supabase_request(
         "GET",
         "regulatory_requirements",
-        user["access_token"],
+        access_token,
         params={"select": "*", "order": "requirement_id.asc"},
     )
     if not isinstance(requirements, list) or any(
@@ -176,7 +175,7 @@ def evaluate_facility_requirements(
     ):
         raise HTTPException(status_code=502, detail="Supabase returned invalid regulatory requirements")
     if not requirements:
-        return []
+        return facility, []
 
     today = date.today()
     requirement_ids = [item["requirement_id"] for item in requirements if item.get("requirement_id")]
@@ -185,7 +184,7 @@ def evaluate_facility_requirements(
         version_rows = supabase_request(
             "GET",
             "regulatory_rule_versions",
-            user["access_token"],
+            access_token,
             params={
                 "select": (
                     "requirement_id,version,rule_definition,source_id,effective_from,"
@@ -225,7 +224,7 @@ def evaluate_facility_requirements(
         source_rows = supabase_request(
             "GET",
             "regulatory_sources",
-            user["access_token"],
+            access_token,
             params={
                 "select": (
                     "id,title,issuing_authority,official_source_url,source_status,"
@@ -270,7 +269,84 @@ def evaluate_facility_requirements(
         **facility,
         "country": "India",
     }
-    return evaluate_requirements(profile, checklist_requirements, as_of=today)
+    return facility, evaluate_requirements(profile, checklist_requirements, as_of=today)
+
+
+@router.get(
+    "/facilities/{facility_id}/requirements",
+    response_model=list[ComplianceRequirementResponse],
+)
+def evaluate_facility_requirements(
+    facility_id: UUID,
+    user: CurrentUser = Depends(get_current_user),
+):
+    _, requirements = _load_facility_and_requirements(facility_id, user["access_token"])
+    return requirements
+
+
+def _validated_rows(value: object, detail: str) -> list[dict[str, Any]]:
+    if not isinstance(value, list) or any(not isinstance(item, dict) for item in value):
+        raise HTTPException(status_code=502, detail=detail)
+    return value
+
+
+@router.post(
+    "/facilities/{facility_id}/assistant/query",
+    response_model=WorkspaceAssistantResponse,
+)
+def query_workspace_assistant(
+    facility_id: UUID,
+    payload: WorkspaceAssistantQuery,
+    user: CurrentUser = Depends(get_current_user),
+):
+    _, requirements = _load_facility_and_requirements(facility_id, user["access_token"])
+    token = user["access_token"]
+    evidence_links = _validated_rows(
+        supabase_request(
+            "GET",
+            "compliance_evidence_links",
+            token,
+            params={
+                "select": "id,requirement_id,evidence_label,uploaded_document_id,review_status,created_at",
+                "facility_id": f"eq.{facility_id}",
+                "order": "created_at.desc",
+            },
+        ),
+        "Supabase returned invalid compliance evidence links",
+    )
+    documents = _validated_rows(
+        supabase_request(
+            "GET",
+            "uploaded_documents",
+            token,
+            params={
+                "select": "id,file_name,document_category",
+                "facility_id": f"eq.{facility_id}",
+                "order": "uploaded_at.desc",
+            },
+        ),
+        "Supabase returned invalid document metadata",
+    )
+    assessments = _validated_rows(
+        supabase_request(
+            "GET",
+            "compliance_assessments",
+            token,
+            params={
+                "select": "id,assessment_name,assessment_status,overall_progress,created_at",
+                "facility_id": f"eq.{facility_id}",
+                "order": "created_at.desc",
+            },
+        ),
+        "Supabase returned invalid assessment records",
+    )
+    return answer_workspace_question(
+        question=payload.question,
+        requirements=requirements,
+        evidence_links=evidence_links,
+        documents=documents,
+        assessments=assessments,
+    )
 
 
 @router.post("/regulatory/sources", response_model=RegulatorySourceResponse, status_code=201)

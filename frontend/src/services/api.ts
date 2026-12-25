@@ -1,5 +1,5 @@
 import { requireSupabase } from '../lib/supabase'
-import type { FacilityRequirement } from '../types/compliance.types'
+import type { FacilityRequirement, WorkspaceAssistantResponse } from '../types/compliance.types'
 import type { ExtractedPdfText } from '../types/document.types'
 import type { FacilityAssessment, UploadedDocument } from '../types/database.types'
 
@@ -51,6 +51,14 @@ export const api = {
   listFacilityRequirements: (facilityId: string) =>
     authenticatedRequest<FacilityRequirement[]>(
       `/facilities/${encodeURIComponent(facilityId)}/requirements`,
+    ),
+  queryWorkspaceAssistant: (facilityId: string, question: string) =>
+    authenticatedRequest<WorkspaceAssistantResponse>(
+      `/facilities/${encodeURIComponent(facilityId)}/assistant/query`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ question }),
+      },
     ),
   listDocuments: (facilityId: string) =>
     authenticatedRequest<UploadedDocument[]>(`/documents?facility_id=${encodeURIComponent(facilityId)}`),

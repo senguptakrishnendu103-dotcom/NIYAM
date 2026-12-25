@@ -919,3 +919,134 @@ def test_document_text_extraction_rejects_invalid_storage_path(
 
     assert response.status_code == 502
     assert downloads == []
+
+
+def test_workspace_assistant_uses_only_facility_scoped_records(monkeypatch, authenticated_user):
+    facility_id = "22222222-2222-4222-8222-222222222222"
+    source_id = "55555555-5555-4555-8555-555555555555"
+    requirement = {
+        "requirement_id": "SYNTHETIC-TEST-ONLY",
+        "title": "Synthetic assistant fixture - not a legal requirement",
+        "description": "Test fixture only.",
+        "jurisdiction": "West Bengal",
+        "applicable_facility_types": ["Clinic"],
+        "applicable_conditions": {},
+        "source_id": source_id,
+        "provision_reference": "Synthetic provision",
+        "required_supporting_documents": ["Fire NOC"],
+        "official_application_url": None,
+        "official_proforma_url": None,
+        "verification_url": None,
+        "effective_from": "2000-01-01",
+        "effective_until": None,
+        "last_verified_at": "2026-12-24T00:00:00Z",
+        "source_status": "current",
+        "human_review_status": "approved",
+    }
+    version = {
+        "requirement_id": "SYNTHETIC-TEST-ONLY",
+        "version": 1,
+        "rule_definition": {"facility_types": ["Clinic"], "conditions": {}},
+        "source_id": source_id,
+        "effective_from": "2000-01-01",
+        "effective_until": None,
+        "human_review_status": "approved",
+    }
+    source = {
+        "id": source_id,
+        "title": "Synthetic source fixture",
+        "issuing_authority": "Synthetic test authority",
+        "official_source_url": "https://example.invalid/synthetic-source",
+        "source_status": "current",
+        "verification_status": "verified",
+        "human_review_status": "approved",
+        "last_verified_at": "2026-12-24T00:00:00Z",
+    }
+    calls = []
+
+    def fake_supabase_request(method, table, token, *, params=None, **kwargs):
+        calls.append((method, table, token, params))
+        if table == "facilities":
+            return [{
+                "id": facility_id,
+                "name": "Synthetic clinic",
+                "facility_type": "Clinic",
+                "state": "West Bengal",
+                "city": "Kolkata",
+                "district": "Kolkata",
+                "organisation_size": "Small",
+                "ownership_type": "private",
+                "bed_capacity": 12,
+                "services": {},
+                "equipment": {},
+                "staffing": {},
+                "relevant_compliance_areas": [],
+            }]
+        if table == "regulatory_requirements":
+            return [requirement]
+        if table == "regulatory_rule_versions":
+            return [version]
+        if table == "regulatory_sources":
+            return [source]
+        if table == "compliance_evidence_links":
+            return []
+        if table == "uploaded_documents":
+            return [{"id": "doc-1", "file_name": "policy.pdf", "document_category": "Policy"}]
+        if table == "compliance_assessments":
+            return []
+        raise AssertionError(f"Unexpected Supabase table: {table}")
+
+    monkeypatch.setattr(routes, "supabase_request", fake_supabase_request)
+    response = client.post(
+        f"/api/facilities/{facility_id}/assistant/query",
+        json={"question": "What evidence is missing?"},
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["intent"] == "missing_evidence"
+    assert "Synthetic assistant fixture" in body["answer"]
+    assert body["citations"][0]["source_url"] == source["official_source_url"]
+    assert body["human_review_required"] is True
+    assert all(call[2] == "user-access-token" for call in calls)
+    scoped_queries = {
+        call[1]: call[3]
+        for call in calls
+        if call[1] in {"compliance_evidence_links", "uploaded_documents", "compliance_assessments"}
+    }
+    assert set(scoped_queries) == {
+        "compliance_evidence_links",
+        "uploaded_documents",
+        "compliance_assessments",
+    }
+    assert all(params["facility_id"] == f"eq.{facility_id}" for params in scoped_queries.values())
+
+
+def test_workspace_assistant_rejects_blank_question(authenticated_user):
+    response = client.post(
+        "/api/facilities/22222222-2222-4222-8222-222222222222/assistant/query",
+        json={"question": "   "},
+    )
+
+    assert response.status_code == 422
+
+
+def test_workspace_assistant_returns_not_found_for_unavailable_facility(
+    monkeypatch,
+    authenticated_user,
+):
+    calls = []
+    monkeypatch.setattr(
+        routes,
+        "supabase_request",
+        lambda *args, **kwargs: calls.append((args, kwargs)) or [],
+    )
+
+    response = client.post(
+        "/api/facilities/22222222-2222-4222-8222-222222222222/assistant/query",
+        json={"question": "What evidence is missing?"},
+    )
+
+    assert response.status_code == 404
+    assert len(calls) == 1
+    assert calls[0][0][1] == "facilities"

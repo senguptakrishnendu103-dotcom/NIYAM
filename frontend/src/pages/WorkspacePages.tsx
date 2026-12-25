@@ -8,6 +8,7 @@ import { Button } from '../components/ui/button'
 import { useAuth } from '../hooks/useAuth'
 import { useTheme } from '../hooks/useTheme'
 import { assessmentService } from '../services/assessmentService'
+import { api } from '../services/api'
 import { complianceService } from '../services/complianceService'
 import { documentService } from '../services/documentService'
 import { evidenceService } from '../services/evidenceService'
@@ -15,6 +16,7 @@ import type { ComplianceEvidenceLink } from '../services/evidenceService'
 import { profileService } from '../services/profileService'
 import { supabaseConfigured } from '../lib/supabase'
 import type { FacilityAssessment } from '../services/assessmentService'
+import type { WorkspaceAssistantCitation } from '../types/compliance.types'
 import type { UploadedDocument } from '../types/database.types'
 
 function PageHeader({ title, subtitle, action }: { title: string; subtitle: string; action?: React.ReactNode }) {
@@ -179,22 +181,96 @@ export function AssessmentsPage() {
   </div>
 }
 
+const assistantPrompts = [
+  'What evidence is missing?',
+  'How should I prepare for review?',
+  'Summarise this assessment',
+]
+
+interface AssistantMessage {
+  role: 'assistant' | 'user'
+  text: string
+  citations?: WorkspaceAssistantCitation[]
+  disclaimer?: string
+}
+
+const initialAssistantMessage: AssistantMessage = {
+  role: 'assistant',
+  text: 'Ask about your saved compliance workspace. Answers are assembled from reviewed catalog entries, evidence links, document metadata and assessment records. No generative model is called and no citation is invented.',
+}
+
+const assistantStatusLabels: Record<string, string> = {
+  APPLICABLE: 'Potential match',
+  NOT_APPLICABLE: 'No match in this rule',
+  NEEDS_INFORMATION: 'Needs facility details',
+  NEEDS_RESEARCH: 'Needs source review',
+}
+
+function citationStatusLabel(status: string): string {
+  return assistantStatusLabels[status] ?? status.replaceAll('_', ' ')
+}
+
+function AssistantCitations({ citations }: { citations: WorkspaceAssistantCitation[] }) {
+  if (!citations.length) return null
+  return <div className="citation-list">
+    <strong className="citation-heading">Grounded in</strong>
+    {citations.map((citation, index) => <div className="citation-item" key={`${citation.kind}-${citation.id ?? citation.title}-${index}`}>
+      <div className="citation-title">
+        <span>{citation.title}</span>
+        {citation.status && <span className={`status-pill ${citation.status === 'APPLICABLE' ? 'success' : citation.status === 'NEEDS_INFORMATION' ? 'warning' : 'neutral'}`}>{citationStatusLabel(citation.status)}</span>}
+      </div>
+      {citation.detail && <small>{citation.detail}</small>}
+      {citation.source_url
+        ? <a href={citation.source_url} target="_blank" rel="noreferrer">{citation.source_title ?? 'Official source'}</a>
+        : citation.source_title && <small>{citation.source_title}</small>}
+      {citation.last_verified_at && <small>Verified {new Date(citation.last_verified_at).toLocaleDateString()}</small>}
+    </div>)}
+  </div>
+}
+
 export function AssistantPage() {
-  const [messages, setMessages] = useState([
-    { role:'assistant', text:'Hello. I am the NIYAM workspace assistant. Ask a question about your uploaded compliance documents or prepare a structured review topic. Demo responses are clearly illustrative.' }
-  ])
+  const { facility } = useAuth()
+  const [messages,setMessages]=useState<AssistantMessage[]>([initialAssistantMessage])
   const [input,setInput]=useState('')
-  const send = (text = input) => {
-    if (!text.trim()) return
-    setMessages(m=>[...m,{role:'user',text},{role:'assistant',text:'This is a demo response. In a configured workspace, I would identify relevant verified regulatory documents, generate an answer and show source citations. No regulatory citation has been fabricated for this response.'}])
+  const [busy,setBusy]=useState(false)
+  const [error,setError]=useState('')
+  const send = async (text = input) => {
+    const question = text.trim()
+    if (!question || busy) return
+    if (!facility) {
+      setError('Facility details are still loading. Try again in a moment.')
+      return
+    }
+    setMessages(current=>[...current,{role:'user',text:question}])
     setInput('')
+    setBusy(true)
+    setError('')
+    try {
+      const response = await api.queryWorkspaceAssistant(facility.id, question)
+      setMessages(current=>[...current,{
+        role:'assistant',
+        text:response.answer,
+        citations:response.citations,
+        disclaimer:response.disclaimer,
+      }])
+    } catch(caught) {
+      setError(caught instanceof Error?caught.message:'Unable to query the workspace assistant.')
+    } finally {
+      setBusy(false)
+    }
   }
-  return <div className="page assistant-page"><PageHeader title="AI Assistant" subtitle="Explore compliance documents through a source-aware assistant interface." />
-    <div className="assistant-layout"><aside className="panel conversations"><div className="panel-head"><h2>Conversations</h2><button className="icon-button" onClick={()=>setMessages([{ role:'assistant', text:'New conversation started. Demo assistant is ready.' }])}>+</button></div><button className="conversation active"><span>Facility documentation review</span><small>Today</small></button><button className="conversation"><span>Evidence gap discussion</span><small>Yesterday</small></button></aside>
-      <section className="chat-panel"><div className="chat-head"><div><strong>NIYAM workspace assistant</strong><span><i /> Demo mode</span></div><button className="button secondary small" onClick={()=>setMessages([{ role:'assistant', text:'Conversation cleared. How can I help with your demo workspace?' }])}>Clear chat</button></div>
-        <div className="chat-messages">{messages.map((m,i)=><div className={`message ${m.role}`} key={i}><div className="message-avatar">{m.role==='assistant'?'N':'AS'}</div><div><p>{m.text}</p>{m.role==='assistant'&&i>0&&<div className="source-note"><FileText size={14}/><span>Sources will appear here in future Gemini/RAG integration</span></div>}</div></div>)}</div>
-        {messages.length===1&&<div className="suggestions">{['What evidence is missing?','How should I prepare for review?','Summarise this assessment'].map(q=><button key={q} onClick={()=>send(q)}>{q}<ArrowRight size={14}/></button>)}</div>}
-        <form className="chat-input" onSubmit={e=>{e.preventDefault();send()}}><input value={input} onChange={e=>setInput(e.target.value)} placeholder="Ask about your compliance workspace..." /><button type="submit" aria-label="Send message"><Send size={18}/></button></form>
+  const reset = () => {
+    setMessages([initialAssistantMessage])
+    setError('')
+  }
+  return <div className="page assistant-page"><PageHeader title="Workspace Assistant" subtitle="Ask questions grounded only in saved workspace records and reviewed catalog entries." />
+    <div className="demo-banner"><span className="status-pill neutral">SOURCE-GROUNDED</span><p>Answers are deterministic lookups over saved NIYAM records and reviewed catalog entries. No generative model is called, no external source is searched, and every result requires human review.</p></div>
+    <div className="assistant-layout"><aside className="panel conversations"><div className="panel-head"><h2>Quick prompts</h2><button className="icon-button" aria-label="Start a new conversation" onClick={reset}>+</button></div>{assistantPrompts.map(prompt=><button className="conversation" key={prompt} disabled={busy} onClick={()=>void send(prompt)}><span>{prompt}</span><small>Ask the workspace</small></button>)}</aside>
+      <section className="chat-panel"><div className="chat-head"><div><strong>NIYAM workspace assistant</strong><span><i className="grounded" /> Grounded in saved records</span></div><button className="button secondary small" onClick={reset} disabled={busy}>Clear chat</button></div>
+        <div className="chat-messages">{messages.map((m,i)=><div className={`message ${m.role}`} key={i}><div className="message-avatar">{m.role==='assistant'?'N':'AS'}</div><div><p>{m.text}</p>{m.role==='assistant'&&m.citations&&m.citations.length>0&&<AssistantCitations citations={m.citations}/>} {m.role==='assistant'&&m.disclaimer&&<div className="source-note"><FileText size={14}/><span>{m.disclaimer}</span></div>}</div></div>)}{busy&&<div className="message assistant"><div className="message-avatar">N</div><div><p>Checking saved records and reviewed catalog entries…</p></div></div>}</div>
+        {error&&<p className="auth-feedback error assistant-feedback" role="alert">{error}</p>}
+        {messages.length===1&&<div className="suggestions">{assistantPrompts.map(q=><button key={q} disabled={busy} onClick={()=>void send(q)}>{q}<ArrowRight size={14}/></button>)}</div>}
+        <form className="chat-input" onSubmit={e=>{e.preventDefault();void send()}}><input value={input} onChange={e=>setInput(e.target.value)} placeholder="Ask about your compliance workspace..." disabled={busy}/><button type="submit" aria-label="Send message" disabled={busy||!input.trim()}><Send size={18}/></button></form>
       </section>
     </div>
   </div>

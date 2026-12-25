@@ -219,9 +219,14 @@
   border-color: #2b6254;
 }
 
-:root[data-theme='dark'] .file-type.pdf,
+:root[data-theme='dark'] .file-type.pdf {
+  background: #4a2a26;
+  color: #ffc1b3;
+}
+
 :root[data-theme='dark'] .metric-icon.coral {
   background: #3b2929;
+  color: #f2ad9d;
 }
 
 :root[data-theme='dark'] .metric-icon.amber {
@@ -266,4 +271,56 @@
 :root[data-theme='dark'] .table-head,
 :root[data-theme='dark'] .report-head {
   color: #9eacbe;
+}
+
+:root[data-theme='dark'] .citation-list {
+  background: #162233;
+  border-color: #334155;
+}
+
+:root[data-theme='dark'] .citation-item {
+  border-top-color: #263449;
+}
+
+:root[data-theme='dark'] .citation-title {
+  color: #dbe5f0;
+}
+
+:root[data-theme='dark'] .citation-heading,
+:root[data-theme='dark'] .citation-item small {
+  color: #9eacbe;
+}
+
+:root[data-theme='dark'] .citation-item a {
+  color: #79d5ca;
+}
+
+:root[data-theme='dark'] .chat-head span i.grounded {
+  background: #57c2b5;
+}
+
+:root[data-theme='dark'] .icon-button {
+  color: #aab6c6;
+}
+
+:root[data-theme='dark'] .icon-button:hover {
+  background: #263449;
+  color: #ffffff;
+}
+
+/* Keep the print/report preview as dark ink on white paper in dark theme. */
+:root[data-theme='dark'] .print-report {
+  background: #ffffff;
+  border-color: #d7e0e4;
+  color: #182334;
+  --border: #e5ecea;
+  --foreground: #182334;
+  --muted-foreground: #66758a;
+}
+
+:root[data-theme='dark'] .print-report h1,
+:root[data-theme='dark'] .print-report h2,
+:root[data-theme='dark'] .print-report h3,
+:root[data-theme='dark'] .print-report .brand-name {
+  color: #182334;
 }
