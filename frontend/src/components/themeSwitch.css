@@ -242,8 +242,8 @@ MIT License, Copyright (c) RiccardoRapelli (Riccardo Rapelli) */
 }
 
 @keyframes niyam-sky-switch-rotate-center {
-  from { transform: rotate(0); }
-  to { transform: rotate(360deg); }
+  from { rotate: 0deg; }
+  to { rotate: 360deg; }
 }
 
 @media (prefers-reduced-motion: reduce) {
