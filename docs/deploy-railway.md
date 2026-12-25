@@ -43,7 +43,7 @@ In Supabase Authentication URL Configuration:
 
 - Set **Site URL** to the frontend Website URL.
 - Add the frontend URL with `/login` and `/reset-password` as redirect URLs.
-- Confirm migrations 005, 006, and 007 are applied to the Supabase project used by Railway. Earlier migrations should only be run if they have not already been applied.
+- Confirm migrations 005, 006, 007, and 008 are applied to the Supabase project used by Railway. Earlier migrations should only be run if they have not already been applied.
 
 Keep the Supabase publishable/anon key in frontend settings; keep any privileged secret keys out of both frontend and backend environment variables for this setup.
 
@@ -51,7 +51,7 @@ Keep the Supabase publishable/anon key in frontend settings; keep any privileged
 
 1. Open the frontend Website and verify the landing page and login route.
 2. Open the backend URL at `/api/health`; it should report `supabase_configured: true`.
-3. Test sign-in and sign-out, facility loading, document upload/preview/deletion, PDF text extraction, assessments, evidence links, workspace assistant responses, and report printing.
+3. Test sign-in and sign-out, facility loading, document upload/preview/deletion, PDF text extraction, assessments, evidence links with expiry dates and notes, workspace assistant responses, Reviewer Console access for reviewer accounts, and report printing.
 4. Reload `/app/assessments` directly to confirm the SPA fallback works.
 5. If the first API request after a quiet period is slow, the free backend service may be waking from idle.
 

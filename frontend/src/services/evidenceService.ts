@@ -10,6 +10,8 @@ export interface ComplianceEvidenceLink {
   review_status: 'pending_review' | 'reviewed' | 'needs_follow_up'
   reviewed_by: string | null
   reviewed_at: string | null
+  expiry_date: string | null
+  review_notes: string | null
   created_at: string
 }
 
@@ -54,10 +56,43 @@ export const evidenceService = {
     if (error) throw error
   },
 
-  async review(linkId: string, status: 'reviewed' | 'needs_follow_up', userId: string): Promise<ComplianceEvidenceLink> {
+  async review(
+    linkId: string,
+    status: 'reviewed' | 'needs_follow_up',
+    userId: string,
+    details?: { expiryDate?: string | null; reviewNotes?: string | null },
+  ): Promise<ComplianceEvidenceLink> {
+    const update: Record<string, unknown> = {
+      review_status: status,
+      reviewed_by: userId,
+      reviewed_at: new Date().toISOString(),
+    }
+    if (details && 'expiryDate' in details) {
+      update.expiry_date = details.expiryDate || null
+    }
+    if (details && 'reviewNotes' in details) {
+      update.review_notes = details.reviewNotes?.trim() || null
+    }
     const { data, error } = await requireSupabase()
       .from('compliance_evidence_links')
-      .update({ review_status: status, reviewed_by: userId, reviewed_at: new Date().toISOString() })
+      .update(update)
+      .eq('id', linkId)
+      .select('*')
+      .single()
+    if (error) throw error
+    return data as ComplianceEvidenceLink
+  },
+
+  async updateDetails(
+    linkId: string,
+    details: { expiryDate: string | null; reviewNotes: string | null },
+  ): Promise<ComplianceEvidenceLink> {
+    const { data, error } = await requireSupabase()
+      .from('compliance_evidence_links')
+      .update({
+        expiry_date: details.expiryDate || null,
+        review_notes: details.reviewNotes?.trim() || null,
+      })
       .eq('id', linkId)
       .select('*')
       .single()

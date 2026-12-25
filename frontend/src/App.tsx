@@ -2,6 +2,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AppLayout } from './layouts/AppLayout'
 import { AuthPage, LandingPage } from './pages/PublicPages'
 import { OnboardingPage, DashboardPage, OrganisationPage, DocumentsPage } from './pages/AppPages'
+import { ReviewerPage } from './pages/ReviewerPage'
 import { AssessmentsPage, AssistantPage, ReportsPage, SettingsPage } from './pages/WorkspacePages'
 import { AuthOnlyRoute, ProtectedRoute } from './components/ProtectedRoute'
 import { RouteErrorBoundary } from './components/RouteErrorBoundary'
@@ -32,6 +33,7 @@ export default function App() {
                 <Route path="assessments" element={<RouteErrorBoundary><AssessmentsPage /></RouteErrorBoundary>} />
                 <Route path="assistant" element={<AssistantPage />} />
                 <Route path="reports" element={<ReportsPage />} />
+                <Route path="reviewer" element={<RouteErrorBoundary><ReviewerPage /></RouteErrorBoundary>} />
                 <Route path="settings" element={<SettingsPage />} />
               </Route>
             </Route>

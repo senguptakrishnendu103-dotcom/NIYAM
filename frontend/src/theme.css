@@ -324,3 +324,68 @@
 :root[data-theme='dark'] .print-report .brand-name {
   color: #182334;
 }
+
+:root[data-theme='dark'] .status-pill.success {
+  background: #16362f;
+  color: #9fe2d2;
+}
+
+:root[data-theme='dark'] .status-pill.warning {
+  background: #3a311d;
+  color: #f0cf8f;
+}
+
+:root[data-theme='dark'] .status-pill.danger {
+  background: #3d2520;
+  color: #f4b3a5;
+}
+
+:root[data-theme='dark'] .evidence-meta-fields label,
+:root[data-theme='dark'] .evidence-note,
+:root[data-theme='dark'] .reviewer-list p,
+:root[data-theme='dark'] .reviewer-row-head small,
+:root[data-theme='dark'] .reviewer-form-grid label {
+  color: #aab6c6;
+}
+
+:root[data-theme='dark'] .evidence-meta-fields input,
+:root[data-theme='dark'] .reviewer-form-grid input,
+:root[data-theme='dark'] .reviewer-form-grid select,
+:root[data-theme='dark'] .reviewer-form-grid textarea {
+  border-color: #334155;
+  background-color: #1b2635;
+  color: #e2e8f0;
+}
+
+:root[data-theme='dark'] .evidence-link-item,
+:root[data-theme='dark'] .reviewer-list > li,
+:root[data-theme='dark'] .reviewer-versions {
+  border-color: #2c394b;
+}
+
+:root[data-theme='dark'] .reviewer-tabs button {
+  border-color: #475569;
+  background: #1b2635;
+  color: #aab6c6;
+}
+
+:root[data-theme='dark'] .reviewer-tabs button.active {
+  border-color: #57c2b5;
+  background: #1d3938;
+  color: #9ce5d5;
+}
+
+:root[data-theme='dark'] .reviewer-list > li.selected {
+  background: #16283a;
+}
+
+:root[data-theme='dark'] .reviewer-form,
+:root[data-theme='dark'] .rule-definition {
+  border-color: #334155;
+  background: #162233;
+  color: #dbe5f0;
+}
+
+:root[data-theme='dark'] .reviewer-list a {
+  color: #79d5ca;
+}

@@ -1,5 +1,16 @@
 import { requireSupabase } from '../lib/supabase'
 import type { FacilityRequirement, WorkspaceAssistantResponse } from '../types/compliance.types'
+import type {
+  RegulatoryAuthority,
+  RegulatoryRequirement,
+  RegulatoryRequirementCreate,
+  RegulatoryRequirementUpdate,
+  RegulatoryRuleVersion,
+  RegulatoryRuleVersionCreate,
+  RegulatorySource,
+  RegulatorySourceCreate,
+  RegulatorySourceUpdate,
+} from '../types/regulatory.types'
 import type { ExtractedPdfText } from '../types/document.types'
 import type { FacilityAssessment, UploadedDocument } from '../types/database.types'
 
@@ -76,5 +87,49 @@ export const api = {
   extractDocumentText: (documentId: string) =>
     authenticatedRequest<ExtractedPdfText>(
       `/documents/${encodeURIComponent(documentId)}/extract-text`,
+    ),
+  listRegulatoryAuthorities: () =>
+    authenticatedRequest<RegulatoryAuthority[]>('/regulatory/authorities'),
+  listRegulatorySources: () =>
+    authenticatedRequest<RegulatorySource[]>('/regulatory/sources'),
+  createRegulatorySource: (payload: RegulatorySourceCreate) =>
+    authenticatedRequest<RegulatorySource>('/regulatory/sources', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  updateRegulatorySource: (sourceId: string, payload: RegulatorySourceUpdate) =>
+    authenticatedRequest<RegulatorySource>(`/regulatory/sources/${encodeURIComponent(sourceId)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+  listRegulatoryRequirements: () =>
+    authenticatedRequest<RegulatoryRequirement[]>('/regulatory/requirements'),
+  createRegulatoryRequirement: (payload: RegulatoryRequirementCreate) =>
+    authenticatedRequest<RegulatoryRequirement>('/regulatory/requirements', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  updateRegulatoryRequirement: (requirementId: string, payload: RegulatoryRequirementUpdate) =>
+    authenticatedRequest<RegulatoryRequirement>(
+      `/regulatory/requirements/${encodeURIComponent(requirementId)}`,
+      { method: 'PATCH', body: JSON.stringify(payload) },
+    ),
+  listRegulatoryRuleVersions: (requirementId: string) =>
+    authenticatedRequest<RegulatoryRuleVersion[]>(
+      `/regulatory/requirements/${encodeURIComponent(requirementId)}/versions`,
+    ),
+  createRegulatoryRuleVersion: (requirementId: string, payload: RegulatoryRuleVersionCreate) =>
+    authenticatedRequest<RegulatoryRuleVersion>(
+      `/regulatory/requirements/${encodeURIComponent(requirementId)}/versions`,
+      { method: 'POST', body: JSON.stringify(payload) },
+    ),
+  reviewRegulatoryRuleVersion: (
+    requirementId: string,
+    versionId: string,
+    humanReviewStatus: 'approved' | 'needs_research' | 'rejected',
+  ) =>
+    authenticatedRequest<RegulatoryRuleVersion>(
+      `/regulatory/requirements/${encodeURIComponent(requirementId)}/versions/${encodeURIComponent(versionId)}`,
+      { method: 'PATCH', body: JSON.stringify({ human_review_status: humanReviewStatus }) },
     ),
 }

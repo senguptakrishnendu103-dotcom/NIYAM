@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import {
   Building2, ChevronLeft, ChevronRight, FileCheck2, FileText,
-  LayoutDashboard, LogOut, MessageSquareText, Settings, UploadCloud
+  LayoutDashboard, LogOut, MessageSquareText, Settings, ShieldCheck, UploadCloud
 } from 'lucide-react'
 import { Brand } from '../components/Brand'
 import { useAuth } from '../hooks/useAuth'
@@ -15,6 +15,7 @@ const navItems = [
   { to: '/app/assessments', label: 'Compliance Assessments', icon: FileCheck2 },
   { to: '/app/assistant', label: 'AI Assistant', icon: MessageSquareText },
   { to: '/app/reports', label: 'Reports', icon: FileText },
+  { to: '/app/reviewer', label: 'Reviewer Console', icon: ShieldCheck },
   { to: '/app/settings', label: 'Settings', icon: Settings },
 ]
 

@@ -34,8 +34,73 @@ function evidenceFailureMessage(caught: unknown): string {
   if (isMissingTable) {
     return 'Evidence links are not set up in Supabase yet. Run database/migrations/006_compliance_evidence_links.sql in the Supabase SQL Editor after migration 005, then reload this page.'
   }
+  const mentionsNewColumns = /expiry_date|review_notes/i.test(message)
+  if (code === 'PGRST204' || code === '42703' || (mentionsNewColumns && /column|schema cache/i.test(message))) {
+    return 'Evidence expiry dates and review notes are not set up in Supabase yet. Run database/migrations/008_evidence_expiry_and_notes.sql in the Supabase SQL Editor, then reload this page.'
+  }
   if (message.trim()) return message
   return 'Unable to load or update evidence links. Check the Supabase connection and try again.'
+}
+
+function evidenceExpiryState(expiryDate: string | null): { label: string; className: 'danger' | 'warning' | 'success' } | null {
+  if (!expiryDate) return null
+  const expiry = new Date(`${expiryDate}T00:00:00`)
+  if (Number.isNaN(expiry.getTime())) return null
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+  const days = Math.round((expiry.getTime() - today.getTime()) / 86_400_000)
+  if (days < 0) return { label: `Expired ${expiry.toLocaleDateString()}`, className: 'danger' }
+  if (days === 0) return { label: 'Expires today', className: 'warning' }
+  if (days <= 30) return { label: `Expires in ${days} day${days === 1 ? '' : 's'}`, className: 'warning' }
+  return { label: `Expires ${expiry.toLocaleDateString()}`, className: 'success' }
+}
+
+interface EvidenceReviewDetails {
+  expiryDate: string | null
+  reviewNotes: string | null
+}
+
+function EvidenceLinkRow({
+  link,
+  fileName,
+  busy,
+  onReview,
+  onSaveDetails,
+  onUnlink,
+}: {
+  link: ComplianceEvidenceLink
+  fileName: string
+  busy: boolean
+  onReview: (link: ComplianceEvidenceLink, status: 'reviewed' | 'needs_follow_up', details: EvidenceReviewDetails) => Promise<void>
+  onSaveDetails: (link: ComplianceEvidenceLink, details: EvidenceReviewDetails) => Promise<void>
+  onUnlink: (link: ComplianceEvidenceLink) => Promise<void>
+}) {
+  const [expiryDate, setExpiryDate] = useState(link.expiry_date ?? '')
+  const [reviewNotes, setReviewNotes] = useState(link.review_notes ?? '')
+  const reviewLabel = link.review_status === 'reviewed' ? 'Reviewed by facility' : link.review_status === 'needs_follow_up' ? 'Needs follow-up' : 'Awaiting facility review'
+  const expiry = evidenceExpiryState(link.expiry_date)
+  const details: EvidenceReviewDetails = {
+    expiryDate: expiryDate || null,
+    reviewNotes: reviewNotes || null,
+  }
+  return <li className="evidence-link-item">
+    <div className="evidence-link-summary">
+      <strong>{fileName}</strong>
+      <span className={`status-pill ${link.review_status === 'reviewed' ? 'success' : link.review_status === 'needs_follow_up' ? 'warning' : 'neutral'}`}>{reviewLabel}</span>
+      {expiry && <span className={`status-pill ${expiry.className}`}>{expiry.label}</span>}
+    </div>
+    {link.review_notes && <small className="evidence-note">Note: {link.review_notes}</small>}
+    <div className="evidence-meta-fields">
+      <label>Expiry date<input type="date" value={expiryDate} onChange={event => setExpiryDate(event.target.value)} aria-label={`Expiry date for ${fileName}`} /></label>
+      <label>Review note<input value={reviewNotes} maxLength={1000} onChange={event => setReviewNotes(event.target.value)} placeholder="Optional note for your team" aria-label={`Review note for ${fileName}`} /></label>
+      <button className="button secondary small" onClick={() => void onSaveDetails(link, details)} disabled={busy}>Save details</button>
+    </div>
+    <div className="evidence-link-actions">
+      {link.review_status !== 'reviewed' && <button className="button secondary small" onClick={() => void onReview(link, 'reviewed', details)} disabled={busy}>Mark reviewed</button>}
+      {link.review_status !== 'needs_follow_up' && <button className="button secondary small" onClick={() => void onReview(link, 'needs_follow_up', details)} disabled={busy}>Flag follow-up</button>}
+      <button className="icon-button" aria-label={`Remove ${fileName} evidence link`} onClick={() => void onUnlink(link)} disabled={busy}><Trash2 size={14}/></button>
+    </div>
+  </li>
 }
 
 export function AssessmentsPage() {
@@ -99,19 +164,32 @@ export function AssessmentsPage() {
     catch(caught){setEvidenceError(evidenceFailureMessage(caught))}
     finally{setEvidenceBusy('')}
   }
-  const reviewEvidence=async(link:ComplianceEvidenceLink,status:'reviewed'|'needs_follow_up')=>{
+  const reviewEvidence=async(link:ComplianceEvidenceLink,status:'reviewed'|'needs_follow_up',details:EvidenceReviewDetails)=>{
     if(!session?.user.id)return
     setEvidenceBusy(link.id);setEvidenceError('');setEvidenceMessage('')
     try{
-      const updated=await evidenceService.review(link.id,status,session.user.id)
+      const updated=await evidenceService.review(link.id,status,session.user.id,details)
       setEvidenceLinks(current=>current.map(item=>item.id===updated.id?updated:item))
       setEvidenceMessage(status==='reviewed'?'Evidence item marked reviewed by your facility team.':'Evidence item flagged for follow-up.')
+    }catch(caught){setEvidenceError(evidenceFailureMessage(caught))}
+    finally{setEvidenceBusy('')}
+  }
+  const saveEvidenceDetails=async(link:ComplianceEvidenceLink,details:EvidenceReviewDetails)=>{
+    setEvidenceBusy(link.id);setEvidenceError('');setEvidenceMessage('')
+    try{
+      const updated=await evidenceService.updateDetails(link.id,details)
+      setEvidenceLinks(current=>current.map(item=>item.id===updated.id?updated:item))
+      setEvidenceMessage('Evidence details saved. Expiry dates are tracked for planning only and do not confirm compliance.')
     }catch(caught){setEvidenceError(evidenceFailureMessage(caught))}
     finally{setEvidenceBusy('')}
   }
   const applicableRequirements=requirements.filter(item=>item.status==='APPLICABLE'&&item.requirement_id)
   const evidenceSlots=applicableRequirements.reduce((total,item)=>total+item.required_supporting_documents.length,0)
   const linkedSlots=applicableRequirements.reduce((total,item)=>total+item.required_supporting_documents.filter(label=>evidenceLinks.some(link=>link.requirement_id===item.requirement_id&&link.evidence_label===label)).length,0)
+  const activeLinks=evidenceLinks.filter(link=>applicableRequirements.some(item=>item.requirement_id===link.requirement_id))
+  const pendingReviewLinks=activeLinks.filter(link=>link.review_status==='pending_review').length
+  const expiredLinks=activeLinks.filter(link=>evidenceExpiryState(link.expiry_date)?.className==='danger').length
+  const expiringSoonLinks=activeLinks.filter(link=>evidenceExpiryState(link.expiry_date)?.className==='warning').length
   return <div className="page">
     <PageHeader title="Compliance Assessments" subtitle="Structured review workspaces for your organisation." />
     <div className="demo-banner"><span className="status-pill neutral">{supabaseConfigured?'SUPABASE DATA':'SETUP REQUIRED'}</span><p>Rule matches are preliminary, source-linked recommendations. A qualified human must review every result; NIYAM does not make legal compliance decisions.</p></div>
@@ -120,7 +198,7 @@ export function AssessmentsPage() {
     {evidenceError&&<p className="auth-feedback error" role="alert">{evidenceError}</p>}
     {evidenceMessage&&<p className="auth-feedback success" role="status">{evidenceMessage}</p>}
     {!requirementsLoading&&applicableRequirements.length>0&&<section className="panel findings-panel">
-      <div className="panel-head"><div><h2>Evidence coverage</h2><p>{linkedSlots} of {evidenceSlots} supporting document types have a PDF linked. {evidenceLinks.filter(link=>applicableRequirements.some(item=>item.requirement_id===link.requirement_id)&&link.review_status==='pending_review').length} linked file(s) await facility review. A facility review does not establish legal compliance.</p></div><span className={`status-pill ${linkedSlots===evidenceSlots?'success':'warning'}`}>{Math.max(0,evidenceSlots-linkedSlots)} to link</span></div>
+      <div className="panel-head"><div><h2>Evidence coverage</h2><p>{linkedSlots} of {evidenceSlots} supporting document types have a PDF linked. {pendingReviewLinks} linked file(s) await facility review. {expiredLinks>0&&`${expiredLinks} linked file(s) are past their recorded expiry date. `}{expiringSoonLinks>0&&`${expiringSoonLinks} expire within 30 days. `}Expiry dates are planning aids; a facility review does not establish legal compliance.</p></div><span className={`status-pill ${linkedSlots===evidenceSlots?'success':'warning'}`}>{Math.max(0,evidenceSlots-linkedSlots)} to link</span></div>
     </section>}
     <section className="panel findings-panel">
       <div className="panel-head"><div><h2>Rule applicability checklist</h2><p>Draft items are shown for preparation only; a qualified reviewer must verify them before they are treated as requirements.</p></div></div>
@@ -152,8 +230,15 @@ export function AssessmentsPage() {
                 return <div className="evidence-link-row" key={label}>
                   <div><strong>{label}</strong>{links.length>0?<ul>{links.map(link=>{
                     const document=documents.find(doc=>doc.id===link.uploaded_document_id)
-                    const reviewLabel=link.review_status==='reviewed'?'Reviewed by facility':link.review_status==='needs_follow_up'?'Needs follow-up':'Awaiting facility review'
-                    return <li key={link.id}>{document?.file_name??'Linked PDF'} <span className={`status-pill ${link.review_status==='reviewed'?'success':link.review_status==='needs_follow_up'?'warning':'neutral'}`}>{reviewLabel}</span>{link.review_status!=='reviewed'&&<button className="button secondary small" onClick={()=>void reviewEvidence(link,'reviewed')} disabled={Boolean(evidenceBusy)}>Mark reviewed</button>}{link.review_status!=='needs_follow_up'&&<button className="button secondary small" onClick={()=>void reviewEvidence(link,'needs_follow_up')} disabled={Boolean(evidenceBusy)}>Flag follow-up</button>} <button className="icon-button" aria-label={`Remove ${document?.file_name??'evidence link'}`} onClick={()=>void unlinkEvidence(link)} disabled={Boolean(evidenceBusy)}><Trash2 size={14}/></button></li>
+                    return <EvidenceLinkRow
+                      key={`${link.id}:${link.expiry_date ?? ''}:${link.review_notes ?? ''}`}
+                      link={link}
+                      fileName={document?.file_name??'Linked PDF'}
+                      busy={Boolean(evidenceBusy)}
+                      onReview={reviewEvidence}
+                      onSaveDetails={saveEvidenceDetails}
+                      onUnlink={unlinkEvidence}
+                    />
                   })}</ul>:<small>No PDF linked yet</small>}</div>
                   <div className="page-actions"><select aria-label={`Choose a PDF for ${label}`} value={selectedEvidence[key]??''} onChange={event=>setSelectedEvidence(current=>({...current,[key]:event.target.value}))}><option value="">Choose uploaded PDF</option>{documents.map(document=><option key={document.id} value={document.id}>{document.file_name}</option>)}</select><button className="button secondary small" onClick={()=>void linkEvidence(item.requirement_id!,label)} disabled={!selectedEvidence[key]||Boolean(evidenceBusy)}><Link2 size={14}/>{evidenceBusy===key?'Linking…':'Link PDF'}</button></div>
                 </div>
