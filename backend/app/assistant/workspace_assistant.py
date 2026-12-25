@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping, Sequence
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 
 ASSISTANT_DISCLAIMER = (
@@ -161,6 +161,11 @@ def _classify_intent(question: str) -> str:
     normalized = question.casefold()
     if any(
         keyword in normalized
+        for keyword in ("expir", "renew", "lapse", "expiry date", "due date")
+    ):
+        return "expiring_evidence"
+    if any(
+        keyword in normalized
         for keyword in (
             "missing", "gap", "unlinked", "not linked", "no link", "evidence", "follow-up",
             "follow up", "pending",
@@ -179,6 +184,166 @@ def _classify_intent(question: str) -> str:
     if any(keyword in normalized for keyword in ("assessment", "summar")):
         return "assessment_summary"
     return "requirement_search"
+
+
+def _link_expiry_date(link: Mapping[str, Any]) -> date | None:
+    value = link.get("expiry_date")
+    if isinstance(value, datetime):
+        return value.date()
+    if isinstance(value, date):
+        return value
+    if not isinstance(value, str):
+        return None
+    try:
+        return date.fromisoformat(value[:10])
+    except ValueError:
+        return None
+
+
+def _expiring_evidence_answer(
+    requirements: Sequence[Mapping[str, Any]],
+    links: Sequence[Mapping[str, Any]],
+    documents_by_id: Mapping[str, Mapping[str, Any]],
+    *,
+    as_of: date | None = None,
+) -> dict[str, Any]:
+    today = as_of or date.today()
+    unreviewed = _unreviewed(requirements)
+    requirements_by_id = {
+        str(requirement.get("requirement_id")): requirement
+        for requirement in requirements
+        if requirement.get("requirement_id")
+    }
+    citations: list[dict[str, Any]] = []
+    seen: set[tuple[object, object, object]] = set()
+    lines: list[str] = []
+
+    dated: list[tuple[int, Mapping[str, Any], date]] = []
+    undated = 0
+    for link in links:
+        expiry = _link_expiry_date(link)
+        if expiry is None:
+            undated += 1
+            continue
+        dated.append(((expiry - today).days, link, expiry))
+
+    if not dated:
+        lines.append(
+            "No saved evidence links have a recorded expiry date, so I cannot identify expired "
+            "or expiring evidence."
+        )
+        if links:
+            lines.append(f"{len(links)} linked evidence record(s) have no expiry date recorded.")
+        if unreviewed:
+            lines.append(
+                f"{len(unreviewed)} catalog item(s) are still awaiting authorised review and are "
+                "excluded from this answer."
+            )
+        lines.append(
+            "Recorded expiry dates are facility planning metadata and do not establish legal compliance."
+        )
+        return {
+            "intent": "expiring_evidence",
+            "answer": "\n".join(lines),
+            "citations": [],
+            "disclaimer": ASSISTANT_DISCLAIMER,
+        }
+
+    dated.sort(key=lambda item: (item[0], _document_name(item[1], documents_by_id).casefold()))
+    expired = [item for item in dated if item[0] < 0]
+    due_today = [item for item in dated if item[0] == 0]
+    soon = [item for item in dated if 0 < item[0] <= 30]
+    later = [item for item in dated if item[0] > 30]
+
+    def requirement_for(link: Mapping[str, Any]) -> Mapping[str, Any] | None:
+        requirement_id = link.get("requirement_id")
+        if requirement_id is None:
+            return None
+        return requirements_by_id.get(str(requirement_id))
+
+    def describe(days: int, link: Mapping[str, Any], expiry: date) -> str:
+        requirement = requirement_for(link)
+        requirement_title = (
+            _title(requirement)
+            if requirement is not None
+            else _text(link.get("requirement_id")) or "Unknown requirement"
+        )
+        label = _text(link.get("evidence_label")) or "Unspecified evidence"
+        document_name = _document_name(link, documents_by_id)
+        review_status = _text(link.get("review_status"))
+        review_label = {
+            "reviewed": "reviewed by facility",
+            "pending_review": "awaiting facility review",
+            "needs_follow_up": "needs follow-up",
+        }.get(review_status, review_status or "status unknown")
+        if days < 0:
+            timing = f"expired {expiry.isoformat()} ({abs(days)} day(s) ago)"
+        elif days == 0:
+            timing = f"expires today ({expiry.isoformat()})"
+        else:
+            timing = f"expires {expiry.isoformat()} (in {days} day(s))"
+        return f"- {requirement_title} — {label}: {document_name}; {timing}; {review_label}"
+
+    def cite(days: int, link: Mapping[str, Any], expiry: date) -> None:
+        requirement = requirement_for(link)
+        if requirement is not None and requirement.get("status") != "NEEDS_RESEARCH":
+            _add_citation(citations, seen, _requirement_citation(requirement))
+        label = _text(link.get("evidence_label")) or "Unspecified evidence"
+        document_name = _document_name(link, documents_by_id)
+        review_status = _text(link.get("review_status")) or None
+        timing = (
+            f"expired {expiry.isoformat()}"
+            if days < 0
+            else f"expires {expiry.isoformat()}"
+        )
+        record_id = _text(link.get("id")) or None
+        _add_citation(
+            citations,
+            seen,
+            _record_citation(
+                record_id=record_id,
+                title=f"{document_name} — {label}",
+                detail=f"{timing}; requirement {_text(link.get('requirement_id')) or 'unknown'}",
+                status=review_status,
+            ),
+        )
+
+    lines.append(
+        f"{len(dated)} linked evidence item(s) have a recorded expiry date. Recorded expiry dates "
+        "are facility planning metadata, not verified legal expiry dates."
+    )
+
+    def add_group(heading: str, group: list[tuple[int, Mapping[str, Any], date]]) -> None:
+        if not group:
+            return
+        lines.append(heading)
+        for days, link, expiry in group:
+            lines.append(describe(days, link, expiry))
+            cite(days, link, expiry)
+
+    add_group("Expired:", expired)
+    add_group("Expires today:", due_today)
+    add_group("Expiring within 30 days:", soon)
+    add_group("Later expiry dates:", later)
+
+    if not expired and not due_today and not soon:
+        lines.append("No linked evidence is recorded as expired or expiring within 30 days.")
+    if undated:
+        lines.append(f"{undated} linked evidence record(s) have no recorded expiry date.")
+    if unreviewed:
+        lines.append(
+            f"{len(unreviewed)} catalog item(s) are still awaiting authorised review and are "
+            "excluded from this answer."
+        )
+    lines.append(
+        "This list does not establish compliance; a qualified person must verify the evidence."
+    )
+    return {
+        "intent": "expiring_evidence",
+        "answer": "\n".join(lines),
+        "citations": citations,
+        "disclaimer": ASSISTANT_DISCLAIMER,
+    }
 
 
 def _missing_evidence_answer(
@@ -565,6 +730,13 @@ def answer_workspace_question(
     if not clean_question:
         raise ValueError("Question cannot be blank")
     intent = _classify_intent(clean_question)
+    if intent == "expiring_evidence":
+        documents_by_id = {
+            str(document["id"]): document
+            for document in documents
+            if isinstance(document, Mapping) and document.get("id") is not None
+        }
+        return _expiring_evidence_answer(requirements, evidence_links, documents_by_id)
     if intent == "missing_evidence":
         documents_by_id = {
             str(document["id"]): document

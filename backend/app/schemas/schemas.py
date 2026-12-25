@@ -354,6 +354,7 @@ class ComplianceRequirementResponse(BaseModel):
 
 WorkspaceAssistantIntent = Literal[
     "missing_evidence",
+    "expiring_evidence",
     "review_preparation",
     "assessment_summary",
     "requirement_search",

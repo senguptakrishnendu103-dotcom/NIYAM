@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import {
-  ArrowRight, Bell, Building2, CircleAlert,
+  ArrowRight, Bell, Building2, CalendarClock, CircleAlert,
   Clock3, FileCheck2, FileSearch, FolderOpen,
   Search, UploadCloud, Trash2, Eye, X
 } from 'lucide-react'
@@ -11,7 +11,10 @@ import { ThemeControl } from '../components/ThemeControl'
 import { facilityService } from '../services/facilityService'
 import { documentService, MAX_DOCUMENT_SIZE } from '../services/documentService'
 import { assessmentService } from '../services/assessmentService'
+import { evidenceService } from '../services/evidenceService'
+import type { ComplianceEvidenceLink } from '../services/evidenceService'
 import { authService } from '../services/authService'
+import { evidenceExpiryState } from '../lib/evidenceExpiry'
 import type {
   Facility,
   FacilityApplicabilityFlags,
@@ -356,15 +359,19 @@ export function DashboardPage() {
   const { facility } = useAuth()
   const [documents,setDocuments] = useState<UploadedDocument[]>([])
   const [assessments,setAssessments] = useState<Awaited<ReturnType<typeof assessmentService.list>>>([])
+  const [evidenceLinks,setEvidenceLinks] = useState<ComplianceEvidenceLink[]>([])
   const [error,setError] = useState('')
   useEffect(() => {
     if (!facility) return
-    void Promise.all([documentService.list(facility.id),assessmentService.list(facility.id)]).then(([docs,rows])=>{
+    void Promise.all([documentService.list(facility.id),assessmentService.list(facility.id),evidenceService.list(facility.id)]).then(([docs,rows,links])=>{
       setDocuments(docs)
       setAssessments(rows)
+      setEvidenceLinks(links)
     }).catch(caught=>setError(caught instanceof Error?caught.message:'Unable to load workspace data.'))
   },[facility])
   const pending = documents.filter(d=>d.review_status.toLowerCase()!=='reviewed').length
+  const expiredEvidence = evidenceLinks.filter(link=>evidenceExpiryState(link.expiry_date)?.className==='danger').length
+  const expiringEvidence = evidenceLinks.filter(link=>evidenceExpiryState(link.expiry_date)?.className==='warning').length
   return <div className="page">
     <PageHeader title={`Good morning, ${facility?.name ?? 'there'}`} subtitle="Your organisation's compliance workspace overview." />
     {error && <p className="auth-feedback error" role="alert">{error}</p>}
@@ -372,6 +379,7 @@ export function DashboardPage() {
       <Link className={dashboardMetricLinkClasses} to="/app/documents"><div className="metric-icon teal"><FolderOpen /></div><div><span>Total documents</span><strong>{documents.length}</strong><small>Open your facility files</small></div></Link>
       <Link className={dashboardMetricLinkClasses} to="/app/documents?review=needs-review"><div className="metric-icon amber"><Clock3 /></div><div><span>Awaiting review</span><strong>{pending}</strong><small>Open the review queue</small></div></Link>
       <Link className={dashboardMetricLinkClasses} to="/app/assessments"><div className="metric-icon blue"><FileCheck2 /></div><div><span>Active assessments</span><strong>{assessments.length}</strong><small>Continue a human-led review</small></div></Link>
+      <Link className={dashboardMetricLinkClasses} to="/app/assessments"><div className="metric-icon amber"><CalendarClock /></div><div><span>Evidence expiry alerts</span><strong>{expiredEvidence + expiringEvidence}</strong><small>{expiredEvidence} expired · {expiringEvidence} expiring in 30 days</small></div></Link>
       <Link className={dashboardMetricLinkClasses} to="/app/organisation"><div className="metric-icon coral"><CircleAlert /></div><div><span>Organisation type</span><strong className="metric-type">{facility?.facility_type}</strong><small>{facility?.city}, {facility?.state}</small></div></Link>
     </div>
     <div className="dashboard-grid">

@@ -2,6 +2,7 @@ from io import BytesIO
 from types import SimpleNamespace
 
 import pytest
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 import jwt
 from cryptography.hazmat.primitives.asymmetric import rsa
@@ -1050,3 +1051,122 @@ def test_workspace_assistant_returns_not_found_for_unavailable_facility(
     assert response.status_code == 404
     assert len(calls) == 1
     assert calls[0][0][1] == "facilities"
+
+
+def test_workspace_assistant_falls_back_when_evidence_expiry_migration_is_missing(
+    monkeypatch,
+    authenticated_user,
+):
+    facility_id = "22222222-2222-4222-8222-222222222222"
+    calls = []
+
+    monkeypatch.setattr(
+        routes,
+        "_load_facility_and_requirements",
+        lambda facility_id, token: ({"id": facility_id}, []),
+    )
+
+    def fake_supabase_request(method, table, token, *, params=None, **kwargs):
+        calls.append((table, params))
+        if table == "compliance_evidence_links":
+            if "expiry_date" in params["select"]:
+                raise HTTPException(
+                    status_code=400,
+                    detail="column compliance_evidence_links.expiry_date does not exist",
+                )
+            return []
+        if table in {"uploaded_documents", "compliance_assessments"}:
+            return []
+        raise AssertionError(f"Unexpected Supabase table: {table}")
+
+    monkeypatch.setattr(routes, "supabase_request", fake_supabase_request)
+
+    response = client.post(
+        f"/api/facilities/{facility_id}/assistant/query",
+        json={"question": "What evidence is expiring soon?"},
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["intent"] == "expiring_evidence"
+    assert "No saved evidence links have a recorded expiry date" in body["answer"]
+    evidence_calls = [params for table, params in calls if table == "compliance_evidence_links"]
+    assert len(evidence_calls) == 2
+    assert "expiry_date" in evidence_calls[0]["select"]
+    assert "expiry_date" not in evidence_calls[1]["select"]
+
+
+def test_workspace_assistant_lists_expiring_evidence_from_saved_links(
+    monkeypatch,
+    authenticated_user,
+):
+    from datetime import date, timedelta
+
+    facility_id = "22222222-2222-4222-8222-222222222222"
+    requirement = {
+        "requirement_id": "SYNTHETIC-TEST-ONLY",
+        "title": "Synthetic expiry fixture - not a legal requirement",
+        "description": "Test fixture only.",
+        "jurisdiction": "West Bengal",
+        "applicable_facility_types": ["Clinic"],
+        "applicable_conditions": {},
+        "source_id": "55555555-5555-4555-8555-555555555555",
+        "provision_reference": "Synthetic provision",
+        "required_supporting_documents": ["Fire NOC"],
+        "official_application_url": None,
+        "official_proforma_url": None,
+        "verification_url": None,
+        "effective_from": "2000-01-01",
+        "effective_until": None,
+        "last_verified_at": "2026-12-24T00:00:00Z",
+        "source_status": "current",
+        "human_review_status": "approved",
+        "status": "APPLICABLE",
+        "reason": "Synthetic approved rule match.",
+        "source": {
+            "title": "Synthetic source fixture",
+            "url": "https://example.invalid/synthetic-source",
+            "last_verified_at": "2026-12-24T00:00:00Z",
+        },
+    }
+    monkeypatch.setattr(
+        routes,
+        "_load_facility_and_requirements",
+        lambda facility_id, token: ({"id": facility_id}, [requirement]),
+    )
+
+    def fake_supabase_request(method, table, token, *, params=None, **kwargs):
+        if table == "compliance_evidence_links":
+            return [{
+                "id": "88888888-8888-4888-8888-888888888888",
+                "requirement_id": "SYNTHETIC-TEST-ONLY",
+                "evidence_label": "Fire NOC",
+                "uploaded_document_id": "99999999-9999-4999-8999-999999999999",
+                "review_status": "reviewed",
+                "expiry_date": (date.today() + timedelta(days=5)).isoformat(),
+                "review_notes": "Synthetic note.",
+            }]
+        if table == "uploaded_documents":
+            return [{
+                "id": "99999999-9999-4999-8999-999999999999",
+                "file_name": "synthetic-fire-noc.pdf",
+                "document_category": "Fire safety",
+            }]
+        if table == "compliance_assessments":
+            return []
+        raise AssertionError(f"Unexpected Supabase table: {table}")
+
+    monkeypatch.setattr(routes, "supabase_request", fake_supabase_request)
+
+    response = client.post(
+        f"/api/facilities/{facility_id}/assistant/query",
+        json={"question": "What evidence is expiring soon?"},
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["intent"] == "expiring_evidence"
+    assert "Expiring within 30 days:" in body["answer"]
+    assert "Fire NOC: synthetic-fire-noc.pdf" in body["answer"]
+    assert any(citation["kind"] == "facility_record" for citation in body["citations"])
+    assert any(citation["kind"] == "regulatory_requirement" for citation in body["citations"])

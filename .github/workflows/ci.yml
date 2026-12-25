@@ -36,3 +36,23 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npm run lint
+      - run: npm test
+
+  e2e:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      # Public browser tests run here. Authenticated workspace smoke tests in
+      # e2e/workspace.spec.ts are skipped unless E2E_USER_EMAIL/E2E_USER_PASSWORD
+      # and a seeded Supabase test project are provided locally or as secrets.
+      - run: npm run test:e2e

@@ -151,3 +151,14 @@ export interface ReviewerAccess {
   role: string
   is_active: boolean
 }
+
+export interface RegulatoryAuditLog {
+  id: string
+  actor_id: string | null
+  action: 'INSERT' | 'UPDATE' | 'DELETE'
+  entity_name: string
+  entity_id: string
+  before_data: Record<string, unknown> | null
+  after_data: Record<string, unknown> | null
+  created_at: string
+}

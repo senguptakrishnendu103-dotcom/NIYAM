@@ -301,19 +301,40 @@ def query_workspace_assistant(
 ):
     _, requirements = _load_facility_and_requirements(facility_id, user["access_token"])
     token = user["access_token"]
-    evidence_links = _validated_rows(
-        supabase_request(
-            "GET",
-            "compliance_evidence_links",
-            token,
-            params={
-                "select": "id,requirement_id,evidence_label,uploaded_document_id,review_status,created_at",
-                "facility_id": f"eq.{facility_id}",
-                "order": "created_at.desc",
-            },
-        ),
-        "Supabase returned invalid compliance evidence links",
-    )
+    evidence_query = {
+        "facility_id": f"eq.{facility_id}",
+        "order": "created_at.desc",
+    }
+    evidence_columns = "id,requirement_id,evidence_label,uploaded_document_id,review_status,created_at"
+    try:
+        evidence_links = _validated_rows(
+            supabase_request(
+                "GET",
+                "compliance_evidence_links",
+                token,
+                params={
+                    **evidence_query,
+                    "select": f"{evidence_columns},expiry_date,review_notes",
+                },
+            ),
+            "Supabase returned invalid compliance evidence links",
+        )
+    except HTTPException as exc:
+        detail = exc.detail if isinstance(exc.detail, str) else ""
+        missing_new_columns = exc.status_code == 400 and any(
+            column in detail for column in ("expiry_date", "review_notes")
+        )
+        if not missing_new_columns:
+            raise
+        evidence_links = _validated_rows(
+            supabase_request(
+                "GET",
+                "compliance_evidence_links",
+                token,
+                params={**evidence_query, "select": evidence_columns},
+            ),
+            "Supabase returned invalid compliance evidence links",
+        )
     documents = _validated_rows(
         supabase_request(
             "GET",

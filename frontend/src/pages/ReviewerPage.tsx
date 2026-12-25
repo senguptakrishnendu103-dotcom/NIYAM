@@ -5,7 +5,9 @@ import { LoadingIndicator } from '../components/LoadingIndicator'
 import { ThemeControl } from '../components/ThemeControl'
 import { useAuth } from '../hooks/useAuth'
 import { regulatoryService } from '../services/regulatoryService'
+import { commaList, lineList, parseJsonObject, statusClass, statusLabel } from '../lib/regulatory'
 import type {
+  RegulatoryAuditLog,
   RegulatoryAuthority,
   RegulatoryRequirement,
   RegulatoryRuleVersion,
@@ -14,44 +16,12 @@ import type {
   ReviewerAccess,
 } from '../types/regulatory.types'
 
-type Tab = 'sources' | 'requirements'
+type Tab = 'sources' | 'requirements' | 'audit'
 
 const sourceTypes: RegulatorySourceType[] = ['act', 'rule', 'regulation', 'guidance', 'portal', 'form', 'other']
 
 function errorMessage(caught: unknown, fallback: string): string {
   return caught instanceof Error && caught.message ? caught.message : fallback
-}
-
-function statusLabel(value: string): string {
-  return value.replaceAll('_', ' ')
-}
-
-function statusClass(value: string): string {
-  if (value === 'approved' || value === 'verified' || value === 'current') return 'success'
-  if (value === 'rejected' || value === 'unavailable' || value === 'superseded') return 'danger'
-  if (value === 'pending_review') return 'warning'
-  return 'neutral'
-}
-
-function parseJsonObject(value: string, label: string): Record<string, unknown> {
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(value)
-  } catch {
-    throw new Error(`${label} must be valid JSON.`)
-  }
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    throw new Error(`${label} must be a JSON object.`)
-  }
-  return parsed as Record<string, unknown>
-}
-
-function lineList(value: string): string[] {
-  return value.split('\n').map(item => item.trim()).filter(Boolean)
-}
-
-function commaList(value: string): string[] {
-  return value.split(',').map(item => item.trim()).filter(Boolean)
 }
 
 function SourceCreateForm({
@@ -205,6 +175,149 @@ function RequirementCreateForm({
   </form>
 }
 
+function SourceEditForm({
+  source,
+  authorities,
+  onSaved,
+  onCancel,
+  onError,
+  onMessage,
+}: {
+  source: RegulatorySource
+  authorities: RegulatoryAuthority[]
+  onSaved: (source: RegulatorySource) => void
+  onCancel: () => void
+  onError: (message: string) => void
+  onMessage: (message: string) => void
+}) {
+  const [title, setTitle] = useState(source.title)
+  const [issuingAuthority, setIssuingAuthority] = useState(source.issuing_authority ?? '')
+  const [url, setUrl] = useState(source.official_source_url ?? '')
+  const [jurisdiction, setJurisdiction] = useState(source.jurisdiction ?? '')
+  const [sourceType, setSourceType] = useState<RegulatorySourceType>(source.source_type)
+  const [authorityId, setAuthorityId] = useState(source.authority_id ?? '')
+  const [version, setVersion] = useState(source.version ?? '')
+  const [notes, setNotes] = useState(source.source_notes ?? '')
+  const [busy, setBusy] = useState(false)
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault()
+    if (!title.trim() || !url.trim() || !jurisdiction.trim()) return
+    setBusy(true)
+    onError('')
+    onMessage('')
+    try {
+      const updated = await regulatoryService.updateSource(source.id, {
+        title: title.trim(),
+        official_source_url: url.trim(),
+        jurisdiction: jurisdiction.trim(),
+        source_type: sourceType,
+        issuing_authority: issuingAuthority.trim() || null,
+        authority_id: authorityId || null,
+        version: version.trim() || null,
+        source_notes: notes.trim() || null,
+      })
+      onSaved(updated)
+    } catch (caught) {
+      onError(errorMessage(caught, 'Unable to update the regulatory source.'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return <form className="reviewer-form reviewer-inline-form" onSubmit={event => void submit(event)}>
+    <h3>Edit source details</h3>
+    <div className="reviewer-form-grid">
+      <label>Title<input value={title} onChange={event => setTitle(event.target.value)} required maxLength={300}/></label>
+      <label>Official URL<input type="url" value={url} onChange={event => setUrl(event.target.value)} required placeholder="https://"/></label>
+      <label>Jurisdiction<input value={jurisdiction} onChange={event => setJurisdiction(event.target.value)} required/></label>
+      <label>Source type<select value={sourceType} onChange={event => setSourceType(event.target.value as RegulatorySourceType)}>{sourceTypes.map(type => <option key={type} value={type}>{type}</option>)}</select></label>
+      <label>Issuing authority<input value={issuingAuthority} onChange={event => setIssuingAuthority(event.target.value)} maxLength={250}/></label>
+      <label>Authority record<select value={authorityId} onChange={event => setAuthorityId(event.target.value)}><option value="">None selected</option>{authorities.map(authority => <option key={authority.id} value={authority.id}>{authority.name}</option>)}</select></label>
+      <label>Version<input value={version} onChange={event => setVersion(event.target.value)} maxLength={100}/></label>
+      <label className="wide">Source notes<textarea value={notes} onChange={event => setNotes(event.target.value)} rows={2}/></label>
+    </div>
+    <p className="field-hint">Saving content changes resets this source to unverified and pending review. Re-approve it before approving requirements again.</p>
+    <div className="reviewer-actions">
+      <button className="button primary small" type="submit" disabled={busy || !title.trim() || !url.trim() || !jurisdiction.trim()}>{busy ? 'Saving…' : 'Save source details'}</button>
+      <button className="button secondary small" type="button" onClick={onCancel} disabled={busy}>Cancel</button>
+    </div>
+  </form>
+}
+
+function RequirementEditForm({
+  requirement,
+  sources,
+  onSaved,
+  onCancel,
+  onError,
+  onMessage,
+}: {
+  requirement: RegulatoryRequirement
+  sources: RegulatorySource[]
+  onSaved: (requirement: RegulatoryRequirement) => void
+  onCancel: () => void
+  onError: (message: string) => void
+  onMessage: (message: string) => void
+}) {
+  const [title, setTitle] = useState(requirement.title)
+  const [description, setDescription] = useState(requirement.description)
+  const [jurisdiction, setJurisdiction] = useState(requirement.jurisdiction)
+  const [facilityTypes, setFacilityTypes] = useState(requirement.applicable_facility_types.join(', '))
+  const [conditions, setConditions] = useState(JSON.stringify(requirement.applicable_conditions, null, 2))
+  const [sourceId, setSourceId] = useState(requirement.source_id ?? '')
+  const [provisionReference, setProvisionReference] = useState(requirement.provision_reference ?? '')
+  const [supportingDocuments, setSupportingDocuments] = useState(requirement.required_supporting_documents.join('\n'))
+  const [applicationUrl, setApplicationUrl] = useState(requirement.official_application_url ?? '')
+  const [busy, setBusy] = useState(false)
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault()
+    if (!title.trim() || !jurisdiction.trim()) return
+    setBusy(true)
+    onError('')
+    onMessage('')
+    try {
+      const updated = await regulatoryService.updateRequirement(requirement.requirement_id, {
+        title: title.trim(),
+        description: description.trim(),
+        jurisdiction: jurisdiction.trim(),
+        applicable_facility_types: commaList(facilityTypes),
+        applicable_conditions: parseJsonObject(conditions || '{}', 'Applicable conditions'),
+        source_id: sourceId || null,
+        provision_reference: provisionReference.trim() || null,
+        required_supporting_documents: lineList(supportingDocuments),
+        official_application_url: applicationUrl.trim() || null,
+      })
+      onSaved(updated)
+    } catch (caught) {
+      onError(errorMessage(caught, 'Unable to update the regulatory requirement.'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return <form className="reviewer-form reviewer-inline-form" onSubmit={event => void submit(event)}>
+    <h3>Edit requirement · {requirement.requirement_id}</h3>
+    <div className="reviewer-form-grid">
+      <label>Title<input value={title} onChange={event => setTitle(event.target.value)} required maxLength={250}/></label>
+      <label>Jurisdiction<input value={jurisdiction} onChange={event => setJurisdiction(event.target.value)} required/></label>
+      <label>Official source<select value={sourceId} onChange={event => setSourceId(event.target.value)}><option value="">None selected</option>{sources.map(source => <option key={source.id} value={source.id}>{source.title} · {statusLabel(source.human_review_status)}</option>)}</select></label>
+      <label>Provision reference<input value={provisionReference} onChange={event => setProvisionReference(event.target.value)}/></label>
+      <label className="wide">Description<textarea value={description} onChange={event => setDescription(event.target.value)} rows={2}/></label>
+      <label className="wide">Applicable facility types<input value={facilityTypes} onChange={event => setFacilityTypes(event.target.value)} placeholder="Clinic, Diagnostic laboratory"/></label>
+      <label className="wide">Applicable conditions (JSON)<textarea value={conditions} onChange={event => setConditions(event.target.value)} rows={3} spellCheck={false}/></label>
+      <label className="wide">Required supporting documents (one per line)<textarea value={supportingDocuments} onChange={event => setSupportingDocuments(event.target.value)} rows={3}/></label>
+      <label className="wide">Official application URL<input type="url" value={applicationUrl} onChange={event => setApplicationUrl(event.target.value)} placeholder="https://"/></label>
+    </div>
+    <p className="field-hint">Saving content changes to an approved requirement resets it to pending review.</p>
+    <div className="reviewer-actions">
+      <button className="button primary small" type="submit" disabled={busy || !title.trim() || !jurisdiction.trim()}>{busy ? 'Saving…' : 'Save requirement details'}</button>
+      <button className="button secondary small" type="button" onClick={onCancel} disabled={busy}>Cancel</button>
+    </div>
+  </form>
+}
+
 function RuleVersionsPanel({
   requirement,
   sources,
@@ -318,7 +431,12 @@ export function ReviewerPage() {
   const [sources, setSources] = useState<RegulatorySource[]>([])
   const [authorities, setAuthorities] = useState<RegulatoryAuthority[]>([])
   const [requirements, setRequirements] = useState<RegulatoryRequirement[]>([])
+  const [auditLogs, setAuditLogs] = useState<RegulatoryAuditLog[]>([])
+  const [auditLoading, setAuditLoading] = useState(false)
+  const [auditLoaded, setAuditLoaded] = useState(false)
   const [selectedRequirementId, setSelectedRequirementId] = useState('')
+  const [editingSourceId, setEditingSourceId] = useState('')
+  const [editingRequirementId, setEditingRequirementId] = useState('')
   const [tab, setTab] = useState<Tab>('sources')
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState('')
@@ -361,6 +479,26 @@ export function ReviewerPage() {
   const accessPending = Boolean(session?.user.id) && accessLoading
   const isReviewer = access?.is_active === true && ['admin', 'reviewer'].includes(access.role)
   const selectedRequirement = requirements.find(item => item.requirement_id === selectedRequirementId) ?? null
+
+  const auditNeedsLoad = tab === 'audit' && isReviewer && !auditLoaded
+
+  useEffect(() => {
+    if (!auditNeedsLoad) return
+    let active = true
+    void regulatoryService.listAuditLogs()
+      .then(rows => {
+        if (!active) return
+        setAuditLogs(rows)
+        setAuditLoaded(true)
+      })
+      .catch(caught => {
+        if (!active) return
+        setAuditLoaded(true)
+        setError(errorMessage(caught, 'Unable to load the regulatory audit history.'))
+      })
+      .finally(() => { if (active) setAuditLoading(false) })
+    return () => { active = false }
+  }, [auditNeedsLoad])
 
   const approveSource = async (source: RegulatorySource) => {
     if (!window.confirm(`Approve "${source.title}" as a current, verified official source?`)) return
@@ -448,6 +586,7 @@ export function ReviewerPage() {
     <div className="reviewer-tabs" role="tablist" aria-label="Regulatory reviewer sections">
       <button role="tab" aria-selected={tab === 'sources'} className={tab === 'sources' ? 'active' : ''} onClick={() => setTab('sources')}>Official sources ({sources.length})</button>
       <button role="tab" aria-selected={tab === 'requirements'} className={tab === 'requirements' ? 'active' : ''} onClick={() => setTab('requirements')}>Requirements & rules ({requirements.length})</button>
+      <button role="tab" aria-selected={tab === 'audit'} className={tab === 'audit' ? 'active' : ''} onClick={() => { setTab('audit'); setError(''); if (isReviewer && !auditLoaded) { setAuditLoading(true); setAuditLogs([]) } }}>Audit history</button>
     </div>
     {loading ? <LoadingIndicator label="Loading regulatory catalog…" inline/> : tab === 'sources' ? <section className="panel findings-panel">
       <div className="panel-head"><div><h2>Official sources</h2><p>Only current, verified, human-approved sources can support an approved requirement or rule version.</p></div></div>
@@ -465,12 +604,25 @@ export function ReviewerPage() {
         {source.official_source_url && <a href={source.official_source_url} target="_blank" rel="noreferrer">{source.official_source_url}</a>}
         {source.source_notes && <p className="field-hint">{source.source_notes}</p>}
         <small>Last verified: {source.last_verified_at ? new Date(source.last_verified_at).toLocaleString() : 'Not verified'}</small>
-        {isReviewer && <div className="reviewer-actions">
+        {isReviewer && editingSourceId === source.id && <SourceEditForm
+          source={source}
+          authorities={authorities}
+          onSaved={updated => {
+            setSources(current => current.map(item => item.id === updated.id ? updated : item))
+            setEditingSourceId('')
+            setMessage('Source details updated. Verification was reset to pending review.')
+          }}
+          onCancel={() => setEditingSourceId('')}
+          onError={setError}
+          onMessage={setMessage}
+        />}
+        {isReviewer && editingSourceId !== source.id && <div className="reviewer-actions">
+          <button className="button secondary small" onClick={() => { setEditingSourceId(source.id); setError(''); setMessage('') }} disabled={Boolean(busy)}>Edit details</button>
           <button className="button secondary small" onClick={() => void approveSource(source)} disabled={Boolean(busy)}><CheckCircle2 size={14}/>{busy === source.id ? 'Saving…' : 'Approve current source'}</button>
           <button className="button secondary small" onClick={() => void resetSource(source)} disabled={Boolean(busy)}><RotateCcw size={14}/>Return to research</button>
         </div>}
       </li>)}</ul> : <p className="empty-state">No regulatory sources recorded yet.</p>}
-    </section> : <section className="panel findings-panel">
+    </section> : tab === 'requirements' ? <section className="panel findings-panel">
       <div className="panel-head"><div><h2>Requirements & rule versions</h2><p>Requirements and rule versions start unapproved and only affect facilities after explicit reviewer approval.</p></div></div>
       {isReviewer && <RequirementCreateForm sources={sources} onCreated={requirement => setRequirements(current => [requirement, ...current])} onError={setError} onMessage={setMessage}/>}
       {requirements.length ? <ul className="reviewer-list">{requirements.map(requirement => <li key={requirement.requirement_id} className={selectedRequirementId === requirement.requirement_id ? 'selected' : ''}>
@@ -483,8 +635,21 @@ export function ReviewerPage() {
         </div>
         {requirement.description && <p>{requirement.description}</p>}
         <small>Source: {sources.find(source => source.id === requirement.source_id)?.title ?? 'None selected'} · Supporting documents: {requirement.required_supporting_documents.length}</small>
-        {isReviewer && <div className="reviewer-actions">
+        {isReviewer && editingRequirementId === requirement.requirement_id && <RequirementEditForm
+          requirement={requirement}
+          sources={sources}
+          onSaved={updated => {
+            setRequirements(current => current.map(item => item.requirement_id === updated.requirement_id ? updated : item))
+            setEditingRequirementId('')
+            setMessage('Requirement details saved. Review any reset approval state before re-approving.')
+          }}
+          onCancel={() => setEditingRequirementId('')}
+          onError={setError}
+          onMessage={setMessage}
+        />}
+        {isReviewer && editingRequirementId !== requirement.requirement_id && <div className="reviewer-actions">
           <button className="button secondary small" onClick={() => { setSelectedRequirementId(requirement.requirement_id); setError(''); setMessage('') }}><FileCheck2 size={14}/>Manage rules</button>
+          <button className="button secondary small" onClick={() => { setEditingRequirementId(requirement.requirement_id); setError(''); setMessage('') }}>Edit details</button>
           <button className="button secondary small" onClick={() => void approveRequirement(requirement)} disabled={Boolean(busy)}><CheckCircle2 size={14}/>{busy === requirement.requirement_id ? 'Saving…' : 'Approve requirement'}</button>
           <button className="button secondary small" onClick={() => void resetRequirement(requirement)} disabled={Boolean(busy)}><RotateCcw size={14}/>Return to research</button>
         </div>}
@@ -498,6 +663,22 @@ export function ReviewerPage() {
         />}
       </li>)}</ul> : <p className="empty-state">No regulatory requirements recorded yet.</p>}
       {selectedRequirement && !requirements.some(item => item.requirement_id === selectedRequirement.requirement_id) && <p className="empty-state">Selected requirement is no longer in the catalog.</p>}
+    </section> : <section className="panel findings-panel">
+      <div className="panel-head">
+        <div><h2>Audit history</h2><p>Latest 50 recorded changes to regulatory sources, requirements, and rule versions.</p></div>
+        {isReviewer && <button className="button secondary small" onClick={() => { setAuditLoaded(false); setAuditLoading(true); setAuditLogs([]) }} disabled={auditLoading || auditNeedsLoad}>{auditLoading || auditNeedsLoad ? 'Loading…' : 'Refresh'}</button>}
+      </div>
+      {!isReviewer ? <p className="empty-state">Regulatory reviewer access is required to read the audit history.</p> : auditLoading || auditNeedsLoad ? <LoadingIndicator label="Loading audit history…" inline/> : auditLogs.length ? <ul className="reviewer-list">{auditLogs.map(log => <li key={log.id}>
+        <div className="reviewer-row-head">
+          <div><strong>{log.entity_name} · {log.action}</strong><small>{log.entity_id} · {new Date(log.created_at).toLocaleString()}</small></div>
+          <span className={`status-pill ${log.action === 'DELETE' ? 'danger' : log.action === 'INSERT' ? 'success' : 'warning'}`}>{log.action}</span>
+        </div>
+        <small>Actor: {log.actor_id ?? 'System / unknown'}</small>
+        {(log.before_data || log.after_data) && <details className="audit-details">
+          <summary>View recorded change data</summary>
+          <pre className="rule-definition">{JSON.stringify({ before: log.before_data, after: log.after_data }, null, 2)}</pre>
+        </details>}
+      </li>)}</ul> : <p className="empty-state">No audit records are available yet.</p>}
     </section>}
   </div>
 }

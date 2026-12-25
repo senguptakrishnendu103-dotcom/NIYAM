@@ -27,6 +27,7 @@ export interface FacilityRequirement {
 
 export type WorkspaceAssistantIntent =
   | 'missing_evidence'
+  | 'expiring_evidence'
   | 'review_preparation'
   | 'assessment_summary'
   | 'requirement_search'

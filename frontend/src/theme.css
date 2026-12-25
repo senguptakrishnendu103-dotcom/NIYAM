@@ -389,3 +389,15 @@
 :root[data-theme='dark'] .reviewer-list a {
   color: #79d5ca;
 }
+
+:root[data-theme='dark'] .reviewer-inline-form {
+  background: #142233;
+}
+
+:root[data-theme='dark'] .audit-details summary {
+  color: #79d5ca;
+}
+
+:root[data-theme='dark'] .field-hint {
+  color: #aab6c6;
+}

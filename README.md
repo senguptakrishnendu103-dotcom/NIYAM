@@ -17,10 +17,10 @@ NIYAM is a healthcare compliance intelligence workspace for the Indian healthcar
 - A reviewer-controlled regulatory source catalog with source status, provenance, human review status, and audit history; no unverified requirements are seeded
 - A deterministic facility-requirement evaluator at `GET /api/facilities/{facility_id}/requirements`; it considers only approved current sources and rule versions and marks every result for human review
 - Facility applicability profiles with district, ownership, bed capacity, service/equipment facts, and optional staffing counts; unknown answers remain unknown rather than being treated as No
-- Facility evidence links between uploaded PDFs and approved requirement evidence labels, with facility-team review status, review notes, and optional expiry-date tracking with expired/expiring-soon indicators
-- A Reviewer Console at `/app/reviewer` for authorised regulatory reviewers to create sources, requirements, and rule versions, and record approvals; the underlying FastAPI routes remain available for integration
-- A deterministic, source-grounded workspace assistant at `POST /api/facilities/{facility_id}/assistant/query`; it answers from saved facility records and reviewed catalog entries only, returns source citations, and never calls a generative model
-- A print-ready facility snapshot assembled from live workspace records and rule results, with an explicit non-certificate disclaimer
+- Facility evidence links between uploaded PDFs and approved requirement evidence labels, with facility-team review status, review notes, and optional expiry-date tracking with expired/expiring-soon indicators; expiry alerts appear on the dashboard and linked evidence appears in the printable Reports snapshot
+- A Reviewer Console at `/app/reviewer` for authorised regulatory reviewers to create and edit sources, requirements, and rule versions, record approvals, and review recent regulatory audit history; the underlying FastAPI routes remain available for integration
+- A deterministic, source-grounded workspace assistant at `POST /api/facilities/{facility_id}/assistant/query`; it answers from saved facility records and reviewed catalog entries only, supports missing-evidence and expiring-evidence questions, returns source citations, and never calls a generative model
+- A print-ready facility snapshot assembled from live workspace records, linked evidence, and rule results, with an explicit non-certificate disclaimer
 - Persistent light/dark theme preference with an animated appearance toggle
 - Tailwind CSS v4 utilities and a shadcn/ui Button styled with NIYAM's existing light/dark theme
 - Original healthcare-compliance illustration on the landing page, served locally as SVG
@@ -85,14 +85,20 @@ Open **http://localhost:8000/docs**. `GET /api/health` reports whether Supabase 
 ```powershell
 cd frontend
 npm run build
+npm run lint
+npm test
+npx playwright install chromium   # first time only
+npm run test:e2e
 ```
 
 ```powershell
 cd backend
-pytest
+.\.venv\Scripts\python.exe -m pytest
 ```
 
-Without a configured Supabase project, live sign-up/email, real PostgreSQL writes, RLS isolation, Storage upload/signing/deletion, and redirect settings cannot be exercised here. The frontend build and local backend unit/API tests do not claim those remote integrations passed. After configuring Supabase, perform the two-user smoke test above before using real organisation documents.
+GitHub Actions CI runs backend tests, frontend build/lint/Vitest unit tests, and public Playwright browser tests. Authenticated Playwright smoke tests in `frontend/e2e/workspace.spec.ts` are skipped unless `E2E_USER_EMAIL` and `E2E_USER_PASSWORD` are set for a seeded test account with a facility, with the frontend and backend running locally. Use a dedicated test account and test facility; these tests exercise dashboard expiry alerts, the workspace assistant, Reports evidence links, and the Reviewer Console.
+
+Without a configured Supabase project, live sign-up/email, real PostgreSQL writes, RLS isolation, Storage upload/signing/deletion, and redirect settings cannot be exercised here. The frontend build, unit tests, public browser tests, and local backend unit/API tests do not claim those remote integrations passed. After configuring Supabase, perform the two-user smoke test above before using real organisation documents.
 
 ## 5. Deploy on Railway
 

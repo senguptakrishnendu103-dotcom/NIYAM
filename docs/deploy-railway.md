@@ -51,7 +51,7 @@ Keep the Supabase publishable/anon key in frontend settings; keep any privileged
 
 1. Open the frontend Website and verify the landing page and login route.
 2. Open the backend URL at `/api/health`; it should report `supabase_configured: true`.
-3. Test sign-in and sign-out, facility loading, document upload/preview/deletion, PDF text extraction, assessments, evidence links with expiry dates and notes, workspace assistant responses, Reviewer Console access for reviewer accounts, and report printing.
+3. Test sign-in and sign-out, facility loading, document upload/preview/deletion, PDF text extraction, assessments, evidence links with expiry dates and notes, dashboard expiry alerts, workspace assistant responses (including the expiring-evidence prompt), Reports evidence links, Reviewer Console access with source/requirement editing and audit history for reviewer accounts, and report printing.
 4. Reload `/app/assessments` directly to confirm the SPA fallback works.
 5. If the first API request after a quiet period is slow, the free backend service may be waking from idle.
 

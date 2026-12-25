@@ -15,6 +15,7 @@ import { evidenceService } from '../services/evidenceService'
 import type { ComplianceEvidenceLink } from '../services/evidenceService'
 import { profileService } from '../services/profileService'
 import { supabaseConfigured } from '../lib/supabase'
+import { evidenceExpiryState } from '../lib/evidenceExpiry'
 import type { FacilityAssessment } from '../services/assessmentService'
 import type { WorkspaceAssistantCitation } from '../types/compliance.types'
 import type { UploadedDocument } from '../types/database.types'
@@ -40,19 +41,6 @@ function evidenceFailureMessage(caught: unknown): string {
   }
   if (message.trim()) return message
   return 'Unable to load or update evidence links. Check the Supabase connection and try again.'
-}
-
-function evidenceExpiryState(expiryDate: string | null): { label: string; className: 'danger' | 'warning' | 'success' } | null {
-  if (!expiryDate) return null
-  const expiry = new Date(`${expiryDate}T00:00:00`)
-  if (Number.isNaN(expiry.getTime())) return null
-  const today = new Date()
-  today.setHours(0, 0, 0, 0)
-  const days = Math.round((expiry.getTime() - today.getTime()) / 86_400_000)
-  if (days < 0) return { label: `Expired ${expiry.toLocaleDateString()}`, className: 'danger' }
-  if (days === 0) return { label: 'Expires today', className: 'warning' }
-  if (days <= 30) return { label: `Expires in ${days} day${days === 1 ? '' : 's'}`, className: 'warning' }
-  return { label: `Expires ${expiry.toLocaleDateString()}`, className: 'success' }
 }
 
 interface EvidenceReviewDetails {
@@ -268,6 +256,7 @@ export function AssessmentsPage() {
 
 const assistantPrompts = [
   'What evidence is missing?',
+  'What evidence is expiring soon?',
   'How should I prepare for review?',
   'Summarise this assessment',
 ]
@@ -366,17 +355,19 @@ export function ReportsPage() {
   const [assessments,setAssessments]=useState<FacilityAssessment[]>([])
   const [documents,setDocuments]=useState<UploadedDocument[]>([])
   const [requirements,setRequirements]=useState<Awaited<ReturnType<typeof complianceService.listFacilityRequirements>>>([])
+  const [evidenceLinks,setEvidenceLinks]=useState<ComplianceEvidenceLink[]>([])
   const [generatedAt,setGeneratedAt]=useState('')
   const [loading,setLoading]=useState(true)
   const [error,setError]=useState('')
   const load=useCallback(async()=>{
     if(!facility)return null
-    const [assessmentRows,documentRows,requirementRows]=await Promise.all([
+    const [assessmentRows,documentRows,requirementRows,evidenceRows]=await Promise.all([
       assessmentService.list(facility.id),
       documentService.list(facility.id),
       complianceService.listFacilityRequirements(facility.id),
+      evidenceService.list(facility.id),
     ])
-    return {assessmentRows,documentRows,requirementRows,generatedAt:new Date().toLocaleString()}
+    return {assessmentRows,documentRows,requirementRows,evidenceRows,generatedAt:new Date().toLocaleString()}
   },[facility])
   useEffect(()=>{
     let active=true
@@ -385,12 +376,16 @@ export function ReportsPage() {
         setAssessments(data.assessmentRows)
         setDocuments(data.documentRows)
         setRequirements(data.requirementRows)
+        setEvidenceLinks(data.evidenceRows)
         setGeneratedAt(data.generatedAt)
       }
     }).catch(caught=>{if(active)setError(caught instanceof Error?caught.message:'Unable to load report data.')}).finally(()=>{if(active)setLoading(false)})
     return()=>{active=false}
   },[load])
   const documentCategories=[...new Set(documents.map(document=>document.document_category))]
+  const evidenceReviewLabel=(status:ComplianceEvidenceLink['review_status']) => status==='reviewed'?'Reviewed by facility':status==='needs_follow_up'?'Needs follow-up':'Awaiting facility review'
+  const expiredEvidenceCount=evidenceLinks.filter(link=>evidenceExpiryState(link.expiry_date)?.className==='danger').length
+  const expiringEvidenceCount=evidenceLinks.filter(link=>evidenceExpiryState(link.expiry_date)?.className==='warning').length
   return <div className="page">
     <PageHeader title="Reports" subtitle="Prepare a source-linked facility snapshot for human review." action={<button className="button primary no-print" onClick={()=>window.print()} disabled={loading||Boolean(error)}><Download size={16}/> Print / Save as PDF</button>} />
     <div className="demo-banner no-print"><span className="status-pill neutral">HUMAN REVIEW</span><p>This report summarises saved workspace data and rule matches; it is not a compliance certificate or a complete list of legal obligations.</p></div>
@@ -406,6 +401,18 @@ export function ReportsPage() {
         <div><dt>Bed capacity</dt><dd>{facility.bed_capacity??'Not provided'}</dd></div>
       </dl></section>
       <section><h2>Workspace records</h2><p>{documents.length} uploaded PDF(s); {assessments.length} assessment record(s).</p><p>Document categories: {documentCategories.length?documentCategories.join(', '):'None recorded'}. Uploaded files are not treated as verified evidence for any requirement.</p></section>
+      <section><h2>Evidence links</h2>
+        {evidenceLinks.length
+          ? <><p>{evidenceLinks.length} linked facility evidence record(s); {expiredEvidenceCount} past the recorded expiry date and {expiringEvidenceCount} expiring within 30 days. Expiry dates are facility-entered planning metadata and are not verified legal expiry dates.</p>
+            <ul>{evidenceLinks.map(link=>{
+              const document=documents.find(item=>item.id===link.uploaded_document_id)
+              const requirement=requirements.find(item=>item.requirement_id===link.requirement_id)
+              const expiry=evidenceExpiryState(link.expiry_date)
+              return <li key={link.id}>{document?.file_name??'Linked PDF'} → {requirement?.title??link.requirement_id} · {link.evidence_label} · {evidenceReviewLabel(link.review_status)} · {expiry?expiry.label:'No expiry recorded'}{link.review_notes?` · Note: ${link.review_notes}`:''}</li>
+            })}</ul>
+          </>
+          : <p>No facility evidence links have been recorded. Linking a PDF does not establish compliance.</p>}
+      </section>
       <section><h2>Rule applicability results</h2>{requirements.length?requirements.map(item=><div className="report-requirement" key={item.requirement_id??item.title}>
         <h3>{item.title??'Unnamed requirement'} <span>{item.status.replaceAll('_',' ')}</span></h3>
         <p>{item.reason}</p>
