@@ -91,6 +91,10 @@ pytest
 
 Without a configured Supabase project, live sign-up/email, real PostgreSQL writes, RLS isolation, Storage upload/signing/deletion, and redirect settings cannot be exercised here. The frontend build and local backend unit/API tests do not claim those remote integrations passed. After configuring Supabase, perform the two-user smoke test above before using real organisation documents.
 
+## 5. Deploy on Railway
+
+The Railway Free plan setup for this Vite + FastAPI monorepo is documented in [`docs/deploy-railway.md`](docs/deploy-railway.md). It covers the two service root directories, build/start commands, environment variables, Supabase redirects, migrations, and post-deploy checks.
+
 ## Security notes
 
 - The frontend uses only the Supabase publishable/anon key; there is no service-role key in the codebase or environment templates.
