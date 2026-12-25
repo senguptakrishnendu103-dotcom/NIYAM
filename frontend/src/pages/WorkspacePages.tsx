@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { ArrowRight, Download, FileText, Send } from 'lucide-react'
+import { ArrowRight, Download, FileText, Link2, Send, Trash2 } from 'lucide-react'
 import { Brand } from '../components/Brand'
 import { LoadingIndicator } from '../components/LoadingIndicator'
 import { ThemeControl } from '../components/ThemeControl'
@@ -10,6 +10,8 @@ import { useTheme } from '../hooks/useTheme'
 import { assessmentService } from '../services/assessmentService'
 import { complianceService } from '../services/complianceService'
 import { documentService } from '../services/documentService'
+import { evidenceService } from '../services/evidenceService'
+import type { ComplianceEvidenceLink } from '../services/evidenceService'
 import { profileService } from '../services/profileService'
 import { supabaseConfigured } from '../lib/supabase'
 import type { FacilityAssessment } from '../services/assessmentService'
@@ -19,10 +21,31 @@ function PageHeader({ title, subtitle, action }: { title: string; subtitle: stri
   return <div className="page-header"><div><h1>{title}</h1><p>{subtitle}</p></div><div className="page-actions"><ThemeControl compact />{action}</div></div>
 }
 
+function evidenceFailureMessage(caught: unknown): string {
+  const details = typeof caught === 'object' && caught !== null
+    ? caught as Record<string, unknown>
+    : {}
+  const code = typeof details.code === 'string' ? details.code : ''
+  const message = typeof details.message === 'string' ? details.message : ''
+  const isMissingTable = code === 'PGRST205' || code === '42P01'
+    || (/compliance_evidence_links/i.test(message) && /not found|does not exist|schema cache/i.test(message))
+  if (isMissingTable) {
+    return 'Evidence links are not set up in Supabase yet. Run database/migrations/006_compliance_evidence_links.sql in the Supabase SQL Editor after migration 005, then reload this page.'
+  }
+  if (message.trim()) return message
+  return 'Unable to load or update evidence links. Check the Supabase connection and try again.'
+}
+
 export function AssessmentsPage() {
   const { facility, session } = useAuth()
   const [rows,setRows]=useState<FacilityAssessment[]>([])
   const [requirements,setRequirements]=useState<Awaited<ReturnType<typeof complianceService.listFacilityRequirements>>>([])
+  const [documents,setDocuments]=useState<UploadedDocument[]>([])
+  const [evidenceLinks,setEvidenceLinks]=useState<ComplianceEvidenceLink[]>([])
+  const [selectedEvidence,setSelectedEvidence]=useState<Record<string,string>>({})
+  const [evidenceBusy,setEvidenceBusy]=useState('')
+  const [evidenceError,setEvidenceError]=useState('')
+  const [evidenceMessage,setEvidenceMessage]=useState('')
   const [name,setName]=useState('')
   const [loading,setLoading]=useState(true)
   const [requirementsLoading,setRequirementsLoading]=useState(true)
@@ -41,6 +64,14 @@ export function AssessmentsPage() {
     void fetchRequirements().then(data=>{if(active)setRequirements(data)}).catch(caught=>{if(active)setRequirementsError(caught instanceof Error?caught.message:'Unable to evaluate facility requirements.')}).finally(()=>{if(active)setRequirementsLoading(false)})
     return()=>{active=false}
   },[fetchRequirements])
+  useEffect(()=>{
+    if(!facility)return
+    let active=true
+    void Promise.all([documentService.list(facility.id),evidenceService.list(facility.id)])
+      .then(([documentRows,links])=>{if(active){setDocuments(documentRows);setEvidenceLinks(links)}})
+      .catch(caught=>{if(active)setEvidenceError(evidenceFailureMessage(caught))})
+    return()=>{active=false}
+  },[facility])
   const load=async()=>setRows(await fetchRows())
   const create=async()=>{
     if(!facility||!session?.user.id||!name.trim())return
@@ -49,13 +80,48 @@ export function AssessmentsPage() {
     catch(caught){setError(caught instanceof Error?caught.message:'Unable to create assessment.')}
     finally{setBusy(false)}
   }
+  const evidenceKey=(requirementId:string,label:string)=>`${requirementId}::${label}`
+  const linkEvidence=async(requirementId:string,label:string)=>{
+    const documentId=selectedEvidence[evidenceKey(requirementId,label)]
+    if(!facility||!session?.user.id||!documentId)return
+    setEvidenceBusy(evidenceKey(requirementId,label));setEvidenceError('');setEvidenceMessage('')
+    try{
+      const link=await evidenceService.link({facilityId:facility.id,requirementId,evidenceLabel:label,documentId,userId:session.user.id})
+      setEvidenceLinks(current=>[link,...current]);setEvidenceMessage('PDF linked to this evidence item. It still needs human review.')
+    }catch(caught){setEvidenceError(evidenceFailureMessage(caught))}
+    finally{setEvidenceBusy('')}
+  }
+  const unlinkEvidence=async(link:ComplianceEvidenceLink)=>{
+    setEvidenceBusy(link.id);setEvidenceError('');setEvidenceMessage('')
+    try{await evidenceService.unlink(link.id);setEvidenceLinks(current=>current.filter(item=>item.id!==link.id));setEvidenceMessage('Evidence link removed.')}
+    catch(caught){setEvidenceError(evidenceFailureMessage(caught))}
+    finally{setEvidenceBusy('')}
+  }
+  const reviewEvidence=async(link:ComplianceEvidenceLink,status:'reviewed'|'needs_follow_up')=>{
+    if(!session?.user.id)return
+    setEvidenceBusy(link.id);setEvidenceError('');setEvidenceMessage('')
+    try{
+      const updated=await evidenceService.review(link.id,status,session.user.id)
+      setEvidenceLinks(current=>current.map(item=>item.id===updated.id?updated:item))
+      setEvidenceMessage(status==='reviewed'?'Evidence item marked reviewed by your facility team.':'Evidence item flagged for follow-up.')
+    }catch(caught){setEvidenceError(evidenceFailureMessage(caught))}
+    finally{setEvidenceBusy('')}
+  }
+  const applicableRequirements=requirements.filter(item=>item.status==='APPLICABLE'&&item.requirement_id)
+  const evidenceSlots=applicableRequirements.reduce((total,item)=>total+item.required_supporting_documents.length,0)
+  const linkedSlots=applicableRequirements.reduce((total,item)=>total+item.required_supporting_documents.filter(label=>evidenceLinks.some(link=>link.requirement_id===item.requirement_id&&link.evidence_label===label)).length,0)
   return <div className="page">
     <PageHeader title="Compliance Assessments" subtitle="Structured review workspaces for your organisation." />
     <div className="demo-banner"><span className="status-pill neutral">{supabaseConfigured?'SUPABASE DATA':'SETUP REQUIRED'}</span><p>Rule matches are preliminary, source-linked recommendations. A qualified human must review every result; NIYAM does not make legal compliance decisions.</p></div>
     {error&&<p className="auth-feedback error" role="alert">{error}</p>}
     {requirementsError&&<p className="auth-feedback error" role="alert">Unable to load the applicability checklist: {requirementsError}</p>}
+    {evidenceError&&<p className="auth-feedback error" role="alert">{evidenceError}</p>}
+    {evidenceMessage&&<p className="auth-feedback success" role="status">{evidenceMessage}</p>}
+    {!requirementsLoading&&applicableRequirements.length>0&&<section className="panel findings-panel">
+      <div className="panel-head"><div><h2>Evidence coverage</h2><p>{linkedSlots} of {evidenceSlots} supporting document types have a PDF linked. {evidenceLinks.filter(link=>applicableRequirements.some(item=>item.requirement_id===link.requirement_id)&&link.review_status==='pending_review').length} linked file(s) await facility review. A facility review does not establish legal compliance.</p></div><span className={`status-pill ${linkedSlots===evidenceSlots?'success':'warning'}`}>{Math.max(0,evidenceSlots-linkedSlots)} to link</span></div>
+    </section>}
     <section className="panel findings-panel">
-      <div className="panel-head"><div><h2>Rule applicability checklist</h2><p>Only reviewed, current requirements and rule versions can produce a potential match.</p></div></div>
+      <div className="panel-head"><div><h2>Rule applicability checklist</h2><p>Draft items are shown for preparation only; a qualified reviewer must verify them before they are treated as requirements.</p></div></div>
       {requirementsLoading?<LoadingIndicator label="Evaluating reviewed rules…" inline/>:requirements.length?requirements.map(item=>{
         const statusLabel={
           APPLICABLE:'Potential match',
@@ -66,9 +132,32 @@ export function AssessmentsPage() {
         const statusClass=item.status==='APPLICABLE'?'success':item.status==='NEEDS_INFORMATION'?'warning':'neutral'
         return <article className="finding" key={item.requirement_id??item.title}>
           <div className="finding-main"><span className="finding-index"><FileText size={15}/></span><div><h3>{item.title??'Unnamed requirement'}</h3>
+            {item.description&&<p>{item.description}</p>}
             <p>{item.reason}</p>
             <small>{[item.jurisdiction,item.issuing_authority,item.provision_reference].filter(Boolean).join(' · ')}</small>
-            {item.source.url&&<p><a href={item.source.url} target="_blank" rel="noreferrer">Official source: {item.source.title??item.source.url}</a>{item.source.last_verified_at&&` · Verified ${new Date(item.source.last_verified_at).toLocaleDateString()}`}</p>}
+            {item.source?.url&&<p><a href={item.source.url} target="_blank" rel="noreferrer">Official source: {item.source.title??item.source.url}</a>{item.source.last_verified_at&&` · Verified ${new Date(item.source.last_verified_at).toLocaleDateString()}`}</p>}
+            {item.required_supporting_documents.length>0&&item.status!=='APPLICABLE'&&<div>
+              <strong>{item.status==='NEEDS_RESEARCH'?'Candidate documents to confirm':'Supporting documents'}</strong>
+              <ul className="list-disc pl-5">{item.required_supporting_documents.map(document=><li key={document}>{document}</li>)}</ul>
+              {item.status==='NEEDS_RESEARCH'&&<small>Draft list only; confirm it with the authority before relying on it.</small>}
+            </div>}
+            {item.status==='APPLICABLE'&&item.requirement_id&&item.required_supporting_documents.length>0&&<div className="evidence-links">
+              <strong>Supporting evidence · human review required</strong>
+              <p className="field-hint">Link relevant facility PDFs to each listed evidence type. Linking a file does not confirm that it satisfies the requirement.</p>
+              {item.required_supporting_documents.map(label=>{
+                const key=evidenceKey(item.requirement_id!,label)
+                const links=evidenceLinks.filter(link=>link.requirement_id===item.requirement_id&&link.evidence_label===label)
+                return <div className="evidence-link-row" key={label}>
+                  <div><strong>{label}</strong>{links.length>0?<ul>{links.map(link=>{
+                    const document=documents.find(doc=>doc.id===link.uploaded_document_id)
+                    const reviewLabel=link.review_status==='reviewed'?'Reviewed by facility':link.review_status==='needs_follow_up'?'Needs follow-up':'Awaiting facility review'
+                    return <li key={link.id}>{document?.file_name??'Linked PDF'} <span className={`status-pill ${link.review_status==='reviewed'?'success':link.review_status==='needs_follow_up'?'warning':'neutral'}`}>{reviewLabel}</span>{link.review_status!=='reviewed'&&<button className="button secondary small" onClick={()=>void reviewEvidence(link,'reviewed')} disabled={Boolean(evidenceBusy)}>Mark reviewed</button>}{link.review_status!=='needs_follow_up'&&<button className="button secondary small" onClick={()=>void reviewEvidence(link,'needs_follow_up')} disabled={Boolean(evidenceBusy)}>Flag follow-up</button>} <button className="icon-button" aria-label={`Remove ${document?.file_name??'evidence link'}`} onClick={()=>void unlinkEvidence(link)} disabled={Boolean(evidenceBusy)}><Trash2 size={14}/></button></li>
+                  })}</ul>:<small>No PDF linked yet</small>}</div>
+                  <div className="page-actions"><select aria-label={`Choose a PDF for ${label}`} value={selectedEvidence[key]??''} onChange={event=>setSelectedEvidence(current=>({...current,[key]:event.target.value}))}><option value="">Choose uploaded PDF</option>{documents.map(document=><option key={document.id} value={document.id}>{document.file_name}</option>)}</select><button className="button secondary small" onClick={()=>void linkEvidence(item.requirement_id!,label)} disabled={!selectedEvidence[key]||Boolean(evidenceBusy)}><Link2 size={14}/>{evidenceBusy===key?'Linking…':'Link PDF'}</button></div>
+                </div>
+              })}
+              {documents.length===0&&<p className="empty-state">Upload a facility PDF in Documents before linking evidence.</p>}
+            </div>}
             <div className="page-actions">
               {item.official_application_url&&<a className="text-link" href={item.official_application_url} target="_blank" rel="noreferrer">Official application</a>}
               {item.official_proforma_url&&<a className="text-link" href={item.official_proforma_url} target="_blank" rel="noreferrer">Official form</a>}
@@ -77,7 +166,7 @@ export function AssessmentsPage() {
           </div></div>
           <span className={`status-pill ${statusClass}`}>{statusLabel}{item.human_review_required?' · Human review':''}</span>
         </article>
-      }):<p className="empty-state">No reviewed requirements are available for this facility yet. This is not evidence that the facility has no regulatory obligations.</p>}
+      }):<p className="empty-state">No checklist entries match this facility's location and type yet. This does not mean the facility has no regulatory obligations. If you expected the West Bengal diagnostic-laboratory draft checklist, confirm migration 005 has been run; those candidate items still require authorised review.</p>}
     </section>
     <section className="panel findings-panel">
       <div className="panel-head"><div><h2>Your assessments</h2><p>Progress is updated only from saved assessment records.</p></div></div>

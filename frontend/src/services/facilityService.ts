@@ -19,12 +19,30 @@ export const facilityService = {
     const { data: { user }, error: authError } = await client.auth.getUser()
     if (authError) throw authError
     if (!user) throw new Error('Your Supabase session is not authenticated. Sign out and sign back in, then retry.')
+    const { data: { session }, error: sessionError } = await client.auth.getSession()
+    if (sessionError) throw sessionError
+    if (!session || session.user.id !== user.id) {
+      throw new Error('Your Supabase session is out of sync. Sign out and back in, then retry.')
+    }
 
     const existing = await this.getCurrentFacility()
-    const result = existing
-      ? await client.from('facilities').update(input).eq('id', existing.id).select().single()
-      : await client.from('facilities').upsert({ ...input, owner_id: user.id }, { onConflict: 'owner_id' }).select().single()
-    if (result.error) throw result.error
-    return result.data as Facility
+    if (existing) {
+      const { data, error } = await client
+        .from('facilities')
+        .update(input)
+        .eq('id', existing.id)
+        .setHeader('Authorization', `Bearer ${session.access_token}`)
+        .select()
+        .single()
+      if (error) throw error
+      return data as Facility
+    }
+
+    const { data, error } = await client
+      .rpc('create_facility_for_current_user', { p_facility: input })
+      .setHeader('Authorization', `Bearer ${session.access_token}`)
+      .single()
+    if (error) throw error
+    return data as Facility
   },
 }

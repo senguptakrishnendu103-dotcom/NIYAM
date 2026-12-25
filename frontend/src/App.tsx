@@ -4,6 +4,7 @@ import { AuthPage, LandingPage } from './pages/PublicPages'
 import { OnboardingPage, DashboardPage, OrganisationPage, DocumentsPage } from './pages/AppPages'
 import { AssessmentsPage, AssistantPage, ReportsPage, SettingsPage } from './pages/WorkspacePages'
 import { AuthOnlyRoute, ProtectedRoute } from './components/ProtectedRoute'
+import { RouteErrorBoundary } from './components/RouteErrorBoundary'
 import { AuthProvider } from './contexts/AuthContext'
 import { ThemeProvider } from './contexts/ThemeContext'
 
@@ -28,7 +29,7 @@ export default function App() {
                 <Route index element={<DashboardPage />} />
                 <Route path="organisation" element={<OrganisationPage />} />
                 <Route path="documents" element={<DocumentsPage />} />
-                <Route path="assessments" element={<AssessmentsPage />} />
+                <Route path="assessments" element={<RouteErrorBoundary><AssessmentsPage /></RouteErrorBoundary>} />
                 <Route path="assistant" element={<AssistantPage />} />
                 <Route path="reports" element={<ReportsPage />} />
                 <Route path="settings" element={<SettingsPage />} />

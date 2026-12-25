@@ -103,10 +103,36 @@ def evaluate_requirements(
     checklist: list[dict[str, Any]] = []
 
     for requirement in requirements:
+        if not _matches_profile_scope(profile, requirement):
+            continue
         result = _evaluate_requirement(profile, requirement, evaluation_date)
         if result is not None:
             checklist.append(result)
     return checklist
+
+
+def _matches_profile_scope(
+    profile: Mapping[str, Any],
+    requirement: Mapping[str, Any],
+) -> bool:
+    facility_types = requirement.get("applicable_facility_types")
+    facility_type = profile.get("facility_type")
+    if isinstance(facility_types, list) and facility_types and isinstance(facility_type, str):
+        if "all" not in {value.casefold() for value in facility_types if isinstance(value, str)} and not any(
+            isinstance(value, str) and value.casefold() == facility_type.casefold()
+            for value in facility_types
+        ):
+            return False
+
+    jurisdiction = requirement.get("jurisdiction")
+    if not isinstance(jurisdiction, str) or not jurisdiction.strip():
+        return True
+    if jurisdiction.casefold() in {"india", "central"}:
+        country = profile.get("country")
+        return not isinstance(country, str) or country.casefold() in {"india", "in"}
+
+    state = profile.get("state")
+    return not isinstance(state, str) or state.casefold() == jurisdiction.casefold()
 
 
 def _evaluate_requirement(
@@ -332,6 +358,12 @@ def _checklist_item(
     return {
         "requirement_id": requirement.get("requirement_id"),
         "title": requirement.get("title"),
+        "description": requirement.get("description"),
+        "required_supporting_documents": (
+            requirement.get("required_supporting_documents")
+            if isinstance(requirement.get("required_supporting_documents"), list)
+            else []
+        ),
         "status": status,
         "human_review_required": True,
         "reason": reason,

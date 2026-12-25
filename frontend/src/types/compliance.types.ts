@@ -7,6 +7,8 @@ export type RequirementApplicabilityStatus =
 export interface FacilityRequirement {
   requirement_id: string | null
   title: string | null
+  description: string | null
+  required_supporting_documents: string[]
   status: RequirementApplicabilityStatus
   human_review_required: boolean
   reason: string

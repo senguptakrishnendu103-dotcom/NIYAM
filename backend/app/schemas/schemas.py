@@ -333,6 +333,8 @@ class ComplianceRequirementSource(BaseModel):
 class ComplianceRequirementResponse(BaseModel):
     requirement_id: str | None
     title: str | None
+    description: str | None
+    required_supporting_documents: list[str]
     status: Literal[
         "APPLICABLE",
         "NOT_APPLICABLE",

@@ -158,6 +158,42 @@ def test_unverified_source_is_never_recommended(synthetic_profile, synthetic_app
     assert result[0]["status"] == "NEEDS_RESEARCH"
 
 
+def test_draft_checklist_shows_candidate_documents_only_in_its_declared_scope(
+    synthetic_profile,
+    synthetic_approved_rule,
+):
+    synthetic_profile["facility_type"] = "Diagnostic laboratory"
+    synthetic_approved_rule["human_review_status"] = "needs_research"
+    synthetic_approved_rule["applicable_facility_types"] = ["Diagnostic laboratory"]
+    synthetic_approved_rule["description"] = "Draft entry; confirm before use."
+    synthetic_approved_rule["required_supporting_documents"] = ["Trade licence"]
+
+    result = evaluate_requirements(
+        synthetic_profile,
+        [synthetic_approved_rule],
+        as_of=TODAY,
+    )
+
+    assert result[0]["status"] == "NEEDS_RESEARCH"
+    assert result[0]["description"] == "Draft entry; confirm before use."
+    assert result[0]["required_supporting_documents"] == ["Trade licence"]
+
+    synthetic_profile["state"] = "Assam"
+    assert evaluate_requirements(
+        synthetic_profile,
+        [synthetic_approved_rule],
+        as_of=TODAY,
+    ) == []
+
+    synthetic_profile["state"] = "West Bengal"
+    synthetic_profile["facility_type"] = "Clinic"
+    assert evaluate_requirements(
+        synthetic_profile,
+        [synthetic_approved_rule],
+        as_of=TODAY,
+    ) == []
+
+
 def test_superseded_source_is_omitted(synthetic_profile, synthetic_approved_rule):
     synthetic_approved_rule["source"]["source_status"] = "superseded"
 
